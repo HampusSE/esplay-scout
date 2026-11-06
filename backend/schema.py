@@ -52,6 +52,7 @@ class Round(Strict):
 
 class Match(Strict):
     version: Literal[1] = 1
+    parser_version: str | None = None
     source: Literal['demo','esplay','synthetic']
     source_id: str = Field(min_length=1, max_length=128, pattern=r'^[\w.-]+$')
     map: str = Field(min_length=1, max_length=80)

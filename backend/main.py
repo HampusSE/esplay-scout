@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from .database import database, MatchRow, PlayerRow, ParticipantRow, RoundRow, PositionRow, EventRow, ObservationRow, ProfileRow
 from .schema import Match
 from .analysis import observations, aggregate
-from .parsers import parse_demo
+from .parsers import parse_demo, DEMO_PARSER_VERSION
 
 def create_app(db_url=None):
     app=FastAPI(title='Esplay Scout',version='0.1.0')
@@ -38,10 +38,11 @@ def create_app(db_url=None):
         with sessions.begin() as db:
             existing=db.scalar(select(MatchRow).where(MatchRow.source==match.source,MatchRow.source_id==match.source_id))
             if existing:
-                if existing.payload==payload or existing.completeness=='complete': return {'status':'duplicate','match':listing(existing)}
+                parser_upgrade=match.source=='demo' and match.parser_version==DEMO_PARSER_VERSION and existing.payload.get('parser_version')!=DEMO_PARSER_VERSION
+                if existing.payload==payload or (existing.completeness=='complete' and not parser_upgrade): return {'status':'duplicate','match':listing(existing)}
                 # Replacing partial input requires a strict superset of round coverage.
                 old={r['number'] for r in existing.payload['rounds']}; new={r.number for r in match.rounds}
-                if not old < new: raise HTTPException(409,'Matchen finns redan. Ny import måste utöka rundtäckningen; radera annars matchen först.')
+                if not old < new and not parser_upgrade: raise HTTPException(409,'Matchen finns redan. Ny import måste utöka rundtäckningen; radera annars matchen först.')
                 db.delete(existing); db.flush()
             row=MatchRow(source=match.source,source_id=match.source_id,map=match.map,completeness=match.completeness,imported_at=now,payload=payload)
             db.add(row); db.flush()
@@ -100,7 +101,7 @@ def create_app(db_url=None):
                 source_id=hashlib.file_digest(source,'sha256').hexdigest()
             with sessions() as db:
                 existing=db.scalar(select(MatchRow).where(MatchRow.source=='demo',MatchRow.source_id==source_id))
-                if existing: return {'status':'duplicate','match':listing(existing)}
+                if existing and existing.payload.get('parser_version')==DEMO_PARSER_VERSION: return {'status':'duplicate','match':listing(existing)}
             return save(parse_demo(path,source_id=source_id))
         except HTTPException: raise
         except Exception as error:
@@ -146,7 +147,7 @@ def create_app(db_url=None):
             p=db.get(PlayerRow,player_id)
             if not p: raise HTTPException(404,'Spelaren saknar analyserade matcher')
             obs=db.execute(select(ObservationRow,MatchRow).join(MatchRow,MatchRow.id==ObservationRow.match_id).where(ObservationRow.player_id==player_id,MatchRow.map==map)).all()
-            values=[o.data for o,m in obs if o.data['side']==side]
+            values=[o.data for o,m in obs if o.data['side']==side and (m.source!='demo' or m.payload.get('parser_version')==DEMO_PARSER_VERSION)]
             result={'player':{'id':p.id,'name':p.name},'map':map,'side':side,**aggregate(values)}
             cached=db.get(ProfileRow,(p.id,map,side))
             if cached: cached.data=result; cached.updated_at=datetime.now(timezone.utc).isoformat()

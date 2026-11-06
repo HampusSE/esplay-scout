@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime, timezone
 
 def observations(match):
+    if match.source=='demo' and match.parser_version!='demo-v2': return []
     result=[]
     for r in match.rounds:
         for player in match.players:

@@ -4,7 +4,13 @@
 
 Den offentliga testfilen från <https://github.com/LaihoE/demoparser/blob/main/src/parser/test_demo.dem> hämtades lokalt. SHA-256: `84a1a4191302bdd2a3bbb5a727842093744b1fb1a228aeec630369e44b622cb2`.
 
-Importen gav Mirage, 10 spelare, 10 rundor och 17 781 positionsprov. Ett positionsmått räknades fram från dessa verkliga positioner och visades i React-gränssnittet. Detta är en parserutvecklares offentliggjorda demo, inte verifierad Esplay-data. Råfilen och spelaruppgifterna ingår inte i repot.
+Den första importen gav Mirage, 10 spelare, 10 grupper och 17 781 positionsprov. Dessa ursprungliga antal räknade även med avslutssegment. Efter korrigeringen av rundtider nedan används endast rundor med observerad freeze-till-live-övergång. Ett positionsmått räknades fram och visades i React-gränssnittet. Detta är en parserutvecklares offentliggjorda demo. Råfilen och spelaruppgifterna ingår inte i repot.
+
+En användartillhandahållen Esplay-demo har därefter importerats och kontrollerats lokalt, inklusive filidentitet, spelare, positionsmått och korrekt frysslut. Ingen sådan matchdata eller råfil ingår i repot. Detta verifierar demoimport från Esplay, inte den separata 2D-replayadaptern.
+
+## Rättning av rundtider
+
+`total_rounds_played` ökar vid rundslut. En grupp kan därför börja med föregående rundas avslutssegment, där `is_freeze_period` redan är falskt. Den första falska flaggan i gruppen är inte ett giltigt frysslut. Parser v2 kräver nu observerad frysfase följd av live, filtrerar bort det föregående avslutet och hoppar över grupper utan verifierbar övergång. Tester täcker felet och uppgradering av tidigare importer. Positionsmått från äldre demoimporter undertrycks tills originalfilen har importerats igen; samma fil kan då uppgraderas utan att skapa en dublett.
 
 ## Genomförda kontroller
 

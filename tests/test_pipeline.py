@@ -92,10 +92,20 @@ def test_duplicate_demo_not_reparsed(client,monkeypatch):
     calls=[]
     def parser(path,source_id):
         calls.append(source_id)
-        data=fixture();data['source']='demo';data['source_id']=source_id
+        data=fixture();data['source']='demo';data['source_id']=source_id;data['parser_version']='demo-v2'
         return Match.model_validate(data)
     monkeypatch.setattr(main,'parse_demo',parser)
     body=b'PBDEMS2\x00synthetic-test-only'
     assert client.post('/api/import/demo',files={'file':('fixture.dem',body)}).json()['status']=='imported'
     assert client.post('/api/import/demo',files={'file':('fixture.dem',body)}).json()['status']=='duplicate'
     assert len(calls)==1
+
+def test_parser_upgrade_replaces_same_round_coverage(client):
+    old=fixture();old['source']='demo'
+    assert client.post('/api/import/json',json=old).status_code==200
+    profile='/api/players/test-player/profile?map=de_test&side=ct'
+    assert client.get(profile).json()['metrics']==[]
+    new=copy.deepcopy(old);new['parser_version']='demo-v2'
+    assert client.post('/api/import/json',json=new).json()['status']=='imported'
+    assert client.get('/api/dashboard').json()['matches']==1
+    assert client.get(profile).json()['metrics'][0]['denominator']==1

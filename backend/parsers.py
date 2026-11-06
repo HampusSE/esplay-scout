@@ -49,6 +49,17 @@ def decode_esplay(raw, source_id, authorized_rounds):
         rounds.append({'number':c[0],'start':start,'freeze_end':start+c[9],'end':start+c[2],'positions':positions,'events':events})
     return Match.model_validate({'source':'esplay','source_id':source_id,'map':raw['m']['n'],'coordinate_space':'radar','completeness':'partial','players':players,'rounds':rounds,'limitations':['Experimentellt Esplay-format; livekompatibilitet ej verifierad.','Numeriska spelar-ID:n används inte som stabila Steam64-ID:n.']})
 
+DEMO_PARSER_VERSION='demo-v2'
+
+def round_bounds(group):
+    """Score increments before next freeze: discard prior round's post-end tail."""
+    frozen=group[group['is_freeze_period'].fillna(False)]
+    if frozen.empty: return None
+    start=float(frozen['game_time'].min())
+    live=group[(group['game_time']>=start)&~group['is_freeze_period'].fillna(True)]
+    if live.empty: return None
+    return start*1000,float(live['game_time'].min())*1000,float(group['game_time'].max())*1000
+
 def parse_demo(path, source_id=None):
     from demoparser2 import DemoParser
     parser=DemoParser(str(path)); header=parser.parse_header()
@@ -64,11 +75,10 @@ def parse_demo(path, source_id=None):
     rounds=[]
     for number,group in df.groupby('total_rounds_played'):
         group=group.sort_values(['game_time','tick'])
-        start=float(group['game_time'].min())*1000
-        live=group[~group['is_freeze_period'].fillna(True)]
-        if live.empty: continue
-        freeze=float(live['game_time'].min())*1000
-        end=float(group['game_time'].max())*1000
+        bounds=round_bounds(group)
+        if bounds is None: continue
+        start,freeze,end=bounds
+        group=group[group['game_time']*1000>=start]
         # Keep approximately 2Hz, including source timestamps, not interpolated positions.
         group=group.assign(bucket=(group['game_time']*2).astype(int)).drop_duplicates(['steamid','bucket'])
         points=[]
@@ -96,4 +106,4 @@ def parse_demo(path, source_id=None):
             r['events'].append({'type':kind,'t':t,'player_id':pid('user_steamid' if kind=='shot' else 'attacker_steamid'),'target_id':pid('user_steamid') if kind!='shot' else None,'weapon':str(event.get('weapon','')),'damage':float(event['dmg_health']) if kind=='damage' and event.get('dmg_health') is not None else None})
     if not source_id:
         with Path(path).open('rb') as stream: source_id=hashlib.file_digest(stream,'sha256').hexdigest()
-    return Match.model_validate({'source':'demo','source_id':source_id,'map':header.get('map_name','unknown'),'coordinate_space':'world','players':players,'rounds':rounds,'completeness':'partial','limitations':['Demofilers fullständighet kan inte garanteras.','Positioner cirka 2 Hz; rundgränser från observerat speltillstånd.','Matchdatum okänt om det inte anges separat.','Kartans nav-områden används när de finns; dessa är inte alltid samma som vanliga callouts.']})
+    return Match.model_validate({'source':'demo','parser_version':DEMO_PARSER_VERSION,'source_id':source_id,'map':header.get('map_name','unknown'),'coordinate_space':'world','players':players,'rounds':rounds,'completeness':'partial','limitations':['Demofilers fullständighet kan inte garanteras.','Positioner cirka 2 Hz; frysslut kräver observerad övergång från freeze till live.','Matchdatum okänt om det inte anges separat.','Navnamn är källmetadata; positionsmått beräknas från koordinater.']})

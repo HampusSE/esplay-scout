@@ -1,3 +1,4 @@
+from .profiles import rules_signature, profile_observations, materialize_profiles
 import hashlib, tempfile, os, secrets, hmac
 from contextlib import asynccontextmanager
 from .pipeline import ImportQueue
@@ -9,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, delete, func
 from sqlalchemy.exc import IntegrityError
-from .database import database, MatchRow, PlayerRow, ParticipantRow, RoundRow, PositionRow, EventRow, ObservationRow, ProfileRow, IdentityRow, ImportJobRow, PipelineStateRow
+from .database import database, MatchRow, PlayerRow, ParticipantRow, ObservationRow, ProfileRow, IdentityRow, ImportJobRow, PipelineStateRow, SyncOutboxRow
 from .schema import Match, Strict
 from pydantic import Field
 from .analysis import observations, aggregate
@@ -44,37 +45,11 @@ def create_app(db_url=None):
     def listing(row):
         return {'id':row.id,'source':row.source,'source_id':row.source_id,'map':row.map,'completeness':row.completeness,'imported_at':row.imported_at,'rounds':len(row.payload['rounds']),'players':len(row.payload['players']),'limitations':row.payload.get('limitations',[])}
 
-    def rules_signature():
-        return {'version':'0.4.0','day':datetime.now(timezone.utc).date().isoformat(),'rounds':os.getenv('SCOUT_MIN_ROUNDS','10'),'matches':os.getenv('SCOUT_MIN_MATCHES','3'),'half_life':os.getenv('SCOUT_HALF_LIFE_DAYS','60')}
-
-    def profile_observations(db,player_id=None,map_name=None):
-        # Do not join full match payloads onto every observation: decoding the same
-        # multi-MB JSON repeatedly made a ten-player lobby saturate the server.
-        query=select(MatchRow.id,MatchRow.map,MatchRow.source,MatchRow.payload['parser_version'].as_string().label('parser_version'))
-        if map_name is not None: query=query.where(MatchRow.map==map_name)
-        eligible={m.id:m.map for m in db.execute(query).all() if m.source!='demo' or m.parser_version==DEMO_PARSER_VERSION}
-        if not eligible:return []
-        query=select(ObservationRow).where(ObservationRow.match_id.in_(eligible))
-        if player_id is not None: query=query.where(ObservationRow.player_id==player_id)
-        return [(o,eligible[o.match_id]) for o in db.scalars(query).all()]
-
-    def materialize_profiles(db):
-        # Cache writes belong to import/rebuild/delete transactions. GET is read-only.
-        db.flush()
-        people={p.id:p for p in db.scalars(select(PlayerRow)).all()}
-        grouped={}
-        for observation,map_name in profile_observations(db):
-            key=(observation.player_id,map_name,observation.data['side'])
-            grouped.setdefault(key,[]).append(observation.data)
-        for (player_id,map_name,side),values in grouped.items():
-            player=people[player_id]
-            result={'player':{'id':player.id,'name':player.name},'map':map_name,'side':side,**aggregate(values)}
-            db.add(ProfileRow(player_id=player_id,map=map_name,side=side,updated_at=datetime.now(timezone.utc).isoformat(),data={'rules':rules_signature(),'profile':result}))
-
     def save(match):
         match.map=resolve_map_key(match.map) or match.map
         payload=match.model_dump(mode='json'); now=datetime.now(timezone.utc).isoformat()
         with sessions.begin() as db:
+            affected={(p.id,match.map) for p in match.players}
             existing=db.scalar(select(MatchRow).where(MatchRow.source==match.source,MatchRow.source_id==match.source_id))
             if existing:
                 parser_upgrade=match.source=='demo' and match.parser_version==DEMO_PARSER_VERSION and existing.payload.get('parser_version')!=DEMO_PARSER_VERSION
@@ -82,6 +57,7 @@ def create_app(db_url=None):
                 # Replacing partial input requires a strict superset of round coverage.
                 old={r['number'] for r in existing.payload['rounds']}; new={r.number for r in match.rounds}
                 if not old < new and not parser_upgrade: raise HTTPException(409,'Matchen finns redan. Ny import måste utöka rundtäckningen; radera annars matchen först.')
+                affected.update((p['id'],existing.map) for p in existing.payload['players'])
                 db.delete(existing); db.flush()
             row=MatchRow(source=match.source,source_id=match.source_id,map=match.map,completeness=match.completeness,imported_at=now,payload=payload)
             db.add(row); db.flush()
@@ -91,13 +67,9 @@ def create_app(db_url=None):
                 else: db.add(PlayerRow(id=p.id,name=p.name,last_observed=now))
                 db.flush()
                 db.add(ParticipantRow(match_id=row.id,player_id=p.id,sides=sorted({v.side for r in match.rounds for v in r.positions if v.player_id==p.id})))
-            for r in match.rounds:
-                rr=RoundRow(match_id=row.id,number=r.number,data=r.model_dump(exclude={'positions','events'}));db.add(rr);db.flush()
-                db.add_all(PositionRow(round_id=rr.id,player_id=p.player_id,t=p.t,data=p.model_dump()) for p in r.positions)
-                db.add_all(EventRow(round_id=rr.id,data=e.model_dump()) for e in r.events)
             db.add_all(ObservationRow(match_id=row.id,player_id=o['player_id'],data=o) for o in observations(match))
-            db.execute(delete(ProfileRow))
-            materialize_profiles(db)
+            materialize_profiles(db,affected)
+            if match.source=='demo':db.add(SyncOutboxRow(match_id=row.id,status='pending'))
             return {'status':'imported','match':listing(row)}
 
     shared=SharedSync(sessions)
@@ -108,6 +80,8 @@ def create_app(db_url=None):
     @asynccontextmanager
     async def lifespan(_):
         if db_url is None:
+            from .storage_migrations import compact_legacy_storage
+            compact_legacy_storage(sessions.kw['bind'],str(sessions.kw['bind'].url))
             signature=hashlib.sha256(__import__('json').dumps({'analysis':'0.4.0','maps':{k:{a:m.get(a) for a in ('calibration','volumes','regions','callouts')} for k,m in MAPS.items()}},sort_keys=True).encode()).hexdigest()
             with sessions() as db:previous=db.get(PipelineStateRow,'analysis_signature');changed=not previous or previous.data.get('hash')!=signature
             if changed:
@@ -328,21 +302,23 @@ def create_app(db_url=None):
         with sessions.begin() as db:
             m=db.get(MatchRow,match_id)
             if not m: raise HTTPException(404,'Matchen hittades inte')
-            db.delete(m);db.flush();db.execute(delete(ProfileRow))
+            affected={(p['id'],m.map) for p in m.payload['players']}
+            db.delete(m);db.flush()
             db.execute(delete(PlayerRow).where(~PlayerRow.id.in_(select(ParticipantRow.player_id))))
-            materialize_profiles(db)
+            materialize_profiles(db,affected)
         return {'status':'deleted'}
 
     @app.get('/api/players')
     def players(q:str=''):
         with sessions() as db:
-            result=[]
-            for p in db.scalars(select(PlayerRow)).all():
-                if q.lower() not in p.name.lower() and q not in p.id: continue
-                ids=db.scalars(select(ParticipantRow.match_id).where(ParticipantRow.player_id==p.id)).all()
-                ms=db.execute(select(MatchRow.id,MatchRow.map).where(MatchRow.id.in_(ids))).all()
-                result.append({'id':p.id,'name':p.name,'matches':len(ms),'maps':sorted({m.map for m in ms}),'last_observed':p.last_observed})
-            return result
+            query=select(PlayerRow,MatchRow.id,MatchRow.map).join(ParticipantRow,ParticipantRow.player_id==PlayerRow.id).join(MatchRow,MatchRow.id==ParticipantRow.match_id)
+            result={}
+            for p,mid,map_name in db.execute(query):
+                if q.lower() not in p.name.lower() and q not in p.id:continue
+                if p.id not in result:result[p.id]={'id':p.id,'name':p.name,'matches':0,'maps':set(),'last_observed':p.last_observed}
+                result[p.id]['matches']+=1;result[p.id]['maps'].add(map_name)
+            for player in result.values():player['maps']=sorted(player['maps'])
+            return list(result.values())
 
     @app.get('/api/players/{player_id}/profile')
     def profile(player_id:str,map:str,side:str='ct'):
@@ -370,4 +346,11 @@ def create_app(db_url=None):
     if dist.exists(): app.mount('/',StaticFiles(directory=dist,html=True),name='web')
     return app
 
-app=create_app()
+class Application:
+    """Defer database initialization until ASGI startup, never during imports/tests."""
+    instance = None
+    async def __call__(self, scope, receive, send):
+        if self.instance is None:self.instance=create_app()
+        await self.instance(scope,receive,send)
+
+app=Application()

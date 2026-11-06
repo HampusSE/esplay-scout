@@ -11,7 +11,6 @@ from .schema import Match
 from .parsers import parse_demo,DEMO_PARSER_VERSION
 
 log=logging.getLogger('scout.pipeline')
-TERMINAL={'complete','cancelled','failed'}
 class RetryImport(Exception):
     def __init__(self,reason='temporary',retry_after=0): self.reason=reason;self.retry_after=retry_after
 class ImportQueue:
@@ -57,7 +56,7 @@ class ImportQueue:
                 known.update((r.source,r.source_id) for r in rows)
             for ref in references:
                 unique.setdefault(ref['match_id'],ref)
-        selected=sorted(unique.values(),key=lambda r:(r.get('map')!=map_name,r.get('played_at') or ''),reverse=False)
+        selected=list(unique.values())
         # Newest first within the selected-map priority group.
         selected=sorted(selected,key=lambda r:r.get('played_at') or '',reverse=True)
         selected.sort(key=lambda r:r.get('map')!=map_name)

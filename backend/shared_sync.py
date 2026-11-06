@@ -46,12 +46,15 @@ class SharedSync:
  def identity(self,esplay_id):
   with self.sessions() as db:
    r=db.get(SharedIdentityRow,esplay_id)
-   if r:return r.player_id
+   if r:
+    age=time.time()-r.updated_at
+    if age>3600:self.schedule('esplay:'+esplay_id)
+    if age<86400:return r.player_id
   self.schedule('esplay:'+esplay_id);return None
  def cached(self,player,map_name):
   with self.sessions() as db:
    row=db.get(SharedCacheRow,(player,map_name))
-   result=row.data if row else []
+   result=row.data if row and time.time()-row.updated_at<86400 else []
    if not row or time.time()-row.updated_at>30:self.schedule(player,map_name)
    return result
  def profile_state(self,player,map_name):
@@ -94,14 +97,18 @@ class SharedSync:
  def refresh(self,player,map_name):
   if player.startswith('esplay:'):
    d=self.request('/v1/identities?'+urlencode({'ids':player[7:]}))
-   if not d.get('identities'):self.negative_identities.add(player[7:])
+   if not d.get('identities'):
+    self.negative_identities.add(player[7:])
+    with self.sessions.begin() as db:
+     revoked=db.get(SharedIdentityRow,player[7:])
+     if revoked:db.delete(revoked)
    else:self.negative_identities.discard(player[7:])
    with self.sessions.begin() as db:
     for r in d.get('identities',[]):
      if r.get('esplay_id')!=player[7:] or not re.fullmatch(r'\d{17}',str(r.get('steam_id',''))):raise ValueError('Invalid shared identity')
      known=db.get(SharedIdentityRow,r['esplay_id'])
-     if known and known.player_id!=r['steam_id']:raise ValueError('Conflicting shared identity')
-     if not known:db.add(SharedIdentityRow(esplay_id=r['esplay_id'],player_id=r['steam_id'],updated_at=time.time()))
+     if known:known.player_id=r['steam_id'];known.updated_at=time.time()
+     else:db.add(SharedIdentityRow(esplay_id=r['esplay_id'],player_id=r['steam_id'],updated_at=time.time()))
   else:
    d=self.request('/v1/observations?'+urlencode({'player_id':player,'map':map_name}))
    for p in d.get('matches',[]):self.ingest(p)
@@ -126,12 +133,13 @@ class SharedSync:
    alias=next((a for a in db.scalars(select(ImportJobRow.match_id).where(ImportJobRow.result_id==mid)).all() if re.fullmatch(r'[A-Za-z0-9]{12}',a)),None)
    geometry=MAPS.get(match.map,{});geometry_hash=hashlib.sha256(json.dumps({'calibration':geometry.get('calibration'),'volumes':geometry.get('volumes')},sort_keys=True).encode()).hexdigest()
    return {'match_hash':match.source_id,'provider_id':alias,'analysis_version':1,'map':match.map,'played_at':match.payload.get('played_at'),'geometry_version':geometry_hash,'observations':values,'identities':[{'esplay_id':i.esplay_id,'steam_id':i.player_id,'proof_hash':hashlib.sha256(i.source_url.encode()).hexdigest()} for i in links],'consent_version':CONSENT_VERSION,'rights_reference':self.rights}
- def publish_one(self):
-  if not self.configured or not self.rights or not self.consent():return
+ def seed_outbox(self):
   with self.sessions.begin() as db:
    known=set(db.scalars(select(SyncOutboxRow.match_id)).all())
    for mid in db.scalars(select(MatchRow.id).where(MatchRow.source=='demo')):
     if mid not in known:db.add(SyncOutboxRow(match_id=mid,status='pending',reason=None))
+ def publish_one(self):
+  if not self.configured or not self.rights or not self.consent():return
   with self.sessions() as db:
    row=db.scalar(select(SyncOutboxRow).where(SyncOutboxRow.status.in_(['pending','retry']),SyncOutboxRow.next_attempt<=time.time()).order_by(SyncOutboxRow.match_id))
    if not row:return
@@ -150,6 +158,7 @@ class SharedSync:
    self.last_error='Delning kunde inte slutföras. Lokal scouting är tillgänglig.'
  def start(self):
   if not self.configured:return
+  self.seed_outbox()
   self.stop.clear();self.thread=threading.Thread(target=self.loop,name='scout-sync',daemon=True);self.thread.start()
  def loop(self):
   while not self.stop.is_set():

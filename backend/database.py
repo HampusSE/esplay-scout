@@ -35,29 +35,6 @@ class ParticipantRow(Base):
     player_id: Mapped[str]=mapped_column(ForeignKey('players.id'),primary_key=True)
     sides: Mapped[list]=mapped_column(JSON)
 
-class RoundRow(Base):
-    __tablename__='rounds'
-    id: Mapped[int]=mapped_column(primary_key=True)
-    match_id: Mapped[int]=mapped_column(ForeignKey('matches.id',ondelete='CASCADE'))
-    number: Mapped[int]
-    data: Mapped[dict]=mapped_column(JSON)
-    __table_args__=(UniqueConstraint('match_id','number'),)
-
-class PositionRow(Base):
-    __tablename__='positions'
-    id: Mapped[int]=mapped_column(primary_key=True)
-    round_id: Mapped[int]=mapped_column(ForeignKey('rounds.id',ondelete='CASCADE'),index=True)
-    player_id: Mapped[str]=mapped_column(ForeignKey('players.id'),index=True)
-    t: Mapped[float]
-    data: Mapped[dict]=mapped_column(JSON)
-    __table_args__=(UniqueConstraint('round_id','player_id','t'),)
-
-class EventRow(Base):
-    __tablename__='events'
-    id: Mapped[int]=mapped_column(primary_key=True)
-    round_id: Mapped[int]=mapped_column(ForeignKey('rounds.id',ondelete='CASCADE'),index=True)
-    data: Mapped[dict]=mapped_column(JSON)
-
 class ObservationRow(Base):
     __tablename__='observations'
     id: Mapped[int]=mapped_column(primary_key=True)

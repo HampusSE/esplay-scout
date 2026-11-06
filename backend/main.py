@@ -1,4 +1,4 @@
-import json, os, tempfile
+import hashlib, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, File, UploadFile, HTTPException, Request
@@ -84,8 +84,14 @@ def create_app(db_url=None):
                     total+=len(chunk)
                     if total>512*1024*1024: raise HTTPException(413,'Maximal filstorlek är 512 MB')
                     target.write(chunk)
-            if path.read_bytes()[:8]!=b'PBDEMS2\x00': raise HTTPException(422,'Filen är inte en CS2-demo')
-            return save(parse_demo(path))
+            with path.open('rb') as source:
+                if source.read(8)!=b'PBDEMS2\x00': raise HTTPException(422,'Filen är inte en CS2-demo')
+                source.seek(0)
+                source_id=hashlib.file_digest(source,'sha256').hexdigest()
+            with sessions() as db:
+                existing=db.scalar(select(MatchRow).where(MatchRow.source=='demo',MatchRow.source_id==source_id))
+                if existing: return {'status':'duplicate','match':listing(existing)}
+            return save(parse_demo(path,source_id=source_id))
         except HTTPException: raise
         except Exception as error:
             raise HTTPException(422,f'Demofilen kunde inte tolkas ({type(error).__name__}). Kontrollera filen och parserstödet.') from error

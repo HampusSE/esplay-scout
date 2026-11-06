@@ -33,7 +33,8 @@ def aggregate(rows, min_rounds=None, min_matches=None):
         matches=len({(r['source'],r['source_id']) for r in evidence})
         weights=[]
         for row in evidence:
-            date=datetime.fromisoformat(row['date']).replace(tzinfo=timezone.utc) if row['date'] else None
+            date=datetime.fromisoformat(row['date']) if row['date'] else None
+            if date and date.tzinfo is None: date=date.replace(tzinfo=timezone.utc)
             weights.append(2**(-max(0,(now-date).days)/half_life) if date else None)
         dated=all(w is not None for w in weights)
         dates=sorted(r['date'] for r in evidence if r['date'])

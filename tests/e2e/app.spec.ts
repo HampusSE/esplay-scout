@@ -8,10 +8,15 @@ test('verklig demoimport visas som spelarprofil',async({page,request})=>{
  await expect(page.getByRole('status')).toContainText(/Import klar|Matchen finns redan/,{timeout:120000});
  const players=await (await request.get('/api/players')).json();
  expect(players.length).toBeGreaterThan(1);
+ let candidate:{id:string;map:string;side:string}|undefined;
+ for(const player of players){for(const side of ['ct','t']){const p=await (await request.get(`/api/players/${player.id}/profile?map=${player.maps[0]}&side=${side}`)).json();if(p.metrics.length){candidate={id:player.id,map:player.maps[0],side};break;}}if(candidate)break;}
+ expect(candidate).toBeTruthy();
  await page.getByRole('button',{name:'Spelare',exact:true}).click();
- await page.getByPlaceholder('Sök namn eller Steam-ID').fill(players[0].id);
- await page.getByRole('button').filter({hasText:players[0].id}).click();
+ await page.getByPlaceholder('Sök namn eller Steam-ID').fill(candidate!.id);
+ await page.getByRole('button').filter({hasText:candidate!.id}).click();
+ await page.getByLabel('Sida',{exact:true}).selectOption(candidate!.side);
  await expect(page.locator('.metric').first()).toBeVisible();
  await expect(page.locator('.metric').first()).toContainText('mätbara rundor');
+ await page.screenshot({path:'test-results/spelarprofil.png',fullPage:true});
 });
 test('navigation och tomfel',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Försprånget börjar här.'})).toBeVisible();await page.getByRole('button',{name:'Lobbyscouting',exact:true}).click();await expect(page.getByRole('heading',{name:'Fem motståndare. Ett underlag.'})).toBeVisible();});

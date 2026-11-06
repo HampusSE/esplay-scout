@@ -76,3 +76,16 @@ def test_local_security(client):
 def test_missing(client):
     assert client.get('/api/matches/999').status_code==404
     assert client.get('/api/players/missing/profile?map=de_test').status_code==404
+
+def test_duplicate_demo_not_reparsed(client,monkeypatch):
+    from backend import main
+    calls=[]
+    def parser(path,source_id):
+        calls.append(source_id)
+        data=fixture();data['source']='demo';data['source_id']=source_id
+        return Match.model_validate(data)
+    monkeypatch.setattr(main,'parse_demo',parser)
+    body=b'PBDEMS2\x00synthetic-test-only'
+    assert client.post('/api/import/demo',files={'file':('fixture.dem',body)}).json()['status']=='imported'
+    assert client.post('/api/import/demo',files={'file':('fixture.dem',body)}).json()['status']=='duplicate'
+    assert len(calls)==1

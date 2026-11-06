@@ -22,7 +22,7 @@ Defensiv site, exakta taktiska öppningsrutter, rotationer, CT-pushar, midaggres
 
 ## Lagring och omräkning
 
-Råa normaliserade rundor, positioner och händelser sparas. Deriverade observationer innehåller källmatch och rundnummer. Profiler räknas om vid läsning och lagras som cache; import/radering ogiltigförklarar cachen. Vid ändrad mätdefinition kan `POST /api/analysis/rebuild` återskapa observationerna från sparade matchdata utan ny demoimport.
+Råa normaliserade rundor, positioner och händelser sparas. Deriverade observationer innehåller källmatch och rundnummer. Profiler materialiseras i import-, omanalys- och raderingstransaktionerna. GET-anrop läser endast och skriver aldrig profilcache. En cache med andra analysregler eller annat datum ersätts av en läsberäkning utan skrivning. Vid ändrad mätdefinition kan `POST /api/analysis/rebuild` återskapa observationerna från sparade matchdata utan ny demoimport.
 
 
 ## Deltagande i första duellen

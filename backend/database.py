@@ -77,9 +77,13 @@ def database(url=None):
     url=url or os.getenv('SCOUT_DATABASE_URL','sqlite:///./data/scout.db')
     if url.startswith('sqlite:///'):
         Path(url.removeprefix('sqlite:///')).parent.mkdir(parents=True,exist_ok=True)
-    engine=create_engine(url,connect_args={'check_same_thread':False} if url.startswith('sqlite') else {})
+    engine=create_engine(url,connect_args={'check_same_thread':False,'timeout':10} if url.startswith('sqlite') else {})
     if url.startswith('sqlite'):
         @event.listens_for(engine,'connect')
-        def sqlite_fk(connection, _): connection.execute('PRAGMA foreign_keys=ON')
+        def sqlite_fk(connection, _):
+            connection.execute('PRAGMA foreign_keys=ON')
+            connection.execute('PRAGMA busy_timeout=10000')
+        with engine.connect() as connection:
+            connection.exec_driver_sql('PRAGMA journal_mode=WAL')
     Base.metadata.create_all(engine)
     return sessionmaker(engine,expire_on_commit=False)

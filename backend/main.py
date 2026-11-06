@@ -1,4 +1,4 @@
-import hashlib, tempfile
+import hashlib, tempfile, os
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, File, UploadFile, HTTPException, Request
@@ -14,7 +14,7 @@ from .parsers import parse_demo, DEMO_PARSER_VERSION
 from .maps import MAPS, resolve_map_key
 
 def create_app(db_url=None):
-    app=FastAPI(title='Esplay Scout',version='0.1.0')
+    app=FastAPI(title='Esplay Scout',version='0.2.0')
     sessions=database(db_url)
     app.state.sessions=sessions
     app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'],allow_methods=['GET','POST','DELETE'],allow_headers=['Content-Type'])
@@ -34,6 +34,33 @@ def create_app(db_url=None):
 
     def listing(row):
         return {'id':row.id,'source':row.source,'source_id':row.source_id,'map':row.map,'completeness':row.completeness,'imported_at':row.imported_at,'rounds':len(row.payload['rounds']),'players':len(row.payload['players']),'limitations':row.payload.get('limitations',[])}
+
+    def rules_signature():
+        return {'version':'0.2.1','day':datetime.now(timezone.utc).date().isoformat(),'rounds':os.getenv('SCOUT_MIN_ROUNDS','10'),'matches':os.getenv('SCOUT_MIN_MATCHES','3'),'half_life':os.getenv('SCOUT_HALF_LIFE_DAYS','60')}
+
+    def profile_observations(db,player_id=None,map_name=None):
+        # Do not join full match payloads onto every observation: decoding the same
+        # multi-MB JSON repeatedly made a ten-player lobby saturate the server.
+        query=select(MatchRow.id,MatchRow.map,MatchRow.source,MatchRow.payload['parser_version'].as_string().label('parser_version'))
+        if map_name is not None: query=query.where(MatchRow.map==map_name)
+        eligible={m.id:m.map for m in db.execute(query).all() if m.source!='demo' or m.parser_version==DEMO_PARSER_VERSION}
+        if not eligible:return []
+        query=select(ObservationRow).where(ObservationRow.match_id.in_(eligible))
+        if player_id is not None: query=query.where(ObservationRow.player_id==player_id)
+        return [(o,eligible[o.match_id]) for o in db.scalars(query).all()]
+
+    def materialize_profiles(db):
+        # Cache writes belong to import/rebuild/delete transactions. GET is read-only.
+        db.flush()
+        people={p.id:p for p in db.scalars(select(PlayerRow)).all()}
+        grouped={}
+        for observation,map_name in profile_observations(db):
+            key=(observation.player_id,map_name,observation.data['side'])
+            grouped.setdefault(key,[]).append(observation.data)
+        for (player_id,map_name,side),values in grouped.items():
+            player=people[player_id]
+            result={'player':{'id':player.id,'name':player.name},'map':map_name,'side':side,**aggregate(values)}
+            db.add(ProfileRow(player_id=player_id,map=map_name,side=side,updated_at=datetime.now(timezone.utc).isoformat(),data={'rules':rules_signature(),'profile':result}))
 
     def save(match):
         match.map=resolve_map_key(match.map) or match.map
@@ -61,6 +88,7 @@ def create_app(db_url=None):
                 db.add_all(EventRow(round_id=rr.id,data=e.model_dump()) for e in r.events)
             db.add_all(ObservationRow(match_id=row.id,player_id=o['player_id'],data=o) for o in observations(match))
             db.execute(delete(ProfileRow))
+            materialize_profiles(db)
             return {'status':'imported','match':listing(row)}
 
     @app.get('/api/health')
@@ -124,6 +152,7 @@ def create_app(db_url=None):
                 if canonical and canonical!=match.map:
                     match.map=canonical;row.map=canonical;row.payload=match.model_dump(mode='json')
                 db.add_all(ObservationRow(match_id=row.id,player_id=o['player_id'],data=o) for o in observations(match))
+            materialize_profiles(db)
             return {'status':'rebuilt','matches':len(matches)}
 
     @app.get('/api/dashboard')
@@ -180,6 +209,7 @@ def create_app(db_url=None):
             if not m: raise HTTPException(404,'Matchen hittades inte')
             db.delete(m);db.flush();db.execute(delete(ProfileRow))
             db.execute(delete(PlayerRow).where(~PlayerRow.id.in_(select(ParticipantRow.player_id))))
+            materialize_profiles(db)
         return {'status':'deleted'}
 
     @app.get('/api/players')
@@ -189,23 +219,20 @@ def create_app(db_url=None):
             for p in db.scalars(select(PlayerRow)).all():
                 if q.lower() not in p.name.lower() and q not in p.id: continue
                 ids=db.scalars(select(ParticipantRow.match_id).where(ParticipantRow.player_id==p.id)).all()
-                ms=db.scalars(select(MatchRow).where(MatchRow.id.in_(ids))).all()
+                ms=db.execute(select(MatchRow.id,MatchRow.map).where(MatchRow.id.in_(ids))).all()
                 result.append({'id':p.id,'name':p.name,'matches':len(ms),'maps':sorted({m.map for m in ms}),'last_observed':p.last_observed})
             return result
 
     @app.get('/api/players/{player_id}/profile')
     def profile(player_id:str,map:str,side:str='ct'):
         if side not in ('ct','t','unknown'): raise HTTPException(422,'Ogiltig sida')
-        with sessions.begin() as db:
+        with sessions() as db:
             p=db.get(PlayerRow,player_id)
             if not p: raise HTTPException(404,'Spelaren saknar analyserade matcher')
-            obs=db.execute(select(ObservationRow,MatchRow).join(MatchRow,MatchRow.id==ObservationRow.match_id).where(ObservationRow.player_id==player_id,MatchRow.map==map)).all()
-            values=[o.data for o,m in obs if o.data['side']==side and (m.source!='demo' or m.payload.get('parser_version')==DEMO_PARSER_VERSION)]
-            result={'player':{'id':p.id,'name':p.name},'map':map,'side':side,**aggregate(values)}
             cached=db.get(ProfileRow,(p.id,map,side))
-            if cached: cached.data=result; cached.updated_at=datetime.now(timezone.utc).isoformat()
-            else: db.add(ProfileRow(player_id=p.id,map=map,side=side,data=result,updated_at=datetime.now(timezone.utc).isoformat()))
-            return result
+            if cached and cached.data.get('rules')==rules_signature(): return cached.data['profile']
+            values=[o.data for o,_ in profile_observations(db,p.id,map) if o.data['side']==side]
+            return {'player':{'id':p.id,'name':p.name},'map':map,'side':side,**aggregate(values)}
 
     dist=Path(__file__).resolve().parents[1]/'web'/'dist'
     if dist.exists(): app.mount('/',StaticFiles(directory=dist,html=True),name='web')

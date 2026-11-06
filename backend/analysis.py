@@ -13,8 +13,8 @@ def observations(match):
                 eligible=[p for p in points if abs(p.t-target)<=1000]
                 if not eligible: continue
                 p=min(eligible,key=lambda p:abs(p.t-target))
-                # Named regions require either a validated source callout or a calibrated map file.
-                label=p.region or (f'Radarcell {math.floor(p.x*10)},{math.floor(p.y*10)}' if match.coordinate_space=='radar' else f'Världscell {math.floor(p.x/256)},{math.floor(p.y/256)}')
+                # Source last_place_name can lag behind movement. Only coordinates determine this metric.
+                label=(f'Radarcell {math.floor(p.x*10)},{math.floor(p.y*10)}' if match.coordinate_space=='radar' else f'Världscell {math.floor(p.x/256)},{math.floor(p.y/256)}')
                 result.append({'player_id':player.id,'round':r.number,'side':p.side,'metric':f'position_{seconds}s','value':label,'x':p.x,'y':p.y,'t':p.t,'date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
     return result
 

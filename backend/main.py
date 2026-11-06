@@ -62,6 +62,16 @@ def create_app(db_url=None):
     @app.get('/api/health')
     def health(): return {'status':'ok','esplay_live':'unverified','demo_parser':'demoparser2'}
 
+    @app.post('/api/analysis/rebuild')
+    def rebuild():
+        with sessions.begin() as db:
+            db.execute(delete(ProfileRow));db.execute(delete(ObservationRow))
+            matches=db.scalars(select(MatchRow)).all()
+            for row in matches:
+                match=Match.model_validate(row.payload)
+                db.add_all(ObservationRow(match_id=row.id,player_id=o['player_id'],data=o) for o in observations(match))
+            return {'status':'rebuilt','matches':len(matches)}
+
     @app.get('/api/dashboard')
     def dashboard():
         with sessions() as db:

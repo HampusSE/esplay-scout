@@ -36,6 +36,10 @@ def test_no_stale_or_dead_samples():
     d=fixture();d['rounds'][0]['positions'][0]['alive']=False
     assert len(observations(Match.model_validate(d)))==1
 
+def test_source_callout_cannot_override_coordinates():
+    d=fixture();d['rounds'][0]['positions'][0]['region']='Inaktuellt källnamn'
+    assert observations(Match.model_validate(d))[0]['value']=='Radarcell 2,4'
+
 def test_minimum_and_recency():
     rows=observations(Match.model_validate(fixture()))[:1]
     assert not aggregate(rows)['metrics'][0]['sufficient']
@@ -76,6 +80,12 @@ def test_local_security(client):
 def test_missing(client):
     assert client.get('/api/matches/999').status_code==404
     assert client.get('/api/players/missing/profile?map=de_test').status_code==404
+
+def test_rebuild_is_repeatable(client):
+    client.post('/api/import/json',json=fixture())
+    for _ in range(2): assert client.post('/api/analysis/rebuild').json()['matches']==1
+    p=client.get('/api/players/test-player/profile?map=de_test&side=ct').json()
+    assert p['metrics'][0]['denominator']==1
 
 def test_duplicate_demo_not_reparsed(client,monkeypatch):
     from backend import main

@@ -54,7 +54,7 @@ Behörigheter: `activeTab`, `scripting`, innehållsskript endast på stödda Esp
 ## Analys och begränsningar
 
 - Position efter 10, 20 och 30 sekunder mäts med högst en sekunds tidsavvikelse. Döda spelare ingår inte.
-- Kartans egna nav-områdesnamn används när de finns i demon. Annars används tydligt namngivna koordinatceller, utan gissade callouts eller bombsites.
+- Positionsmåtten använder koordinatceller, utan gissade callouts eller bombsites. Demots nav-områdesnamn sparas som källmetadata men kan vara inaktuella och används inte som positionsbevis.
 - Varje resultat visar täljare, nämnare, matchantal, tillgängligt datumintervall och källrundor.
 - Standardtröskel är 10 mätbara rundor i minst 3 matcher per mått, karta och sida. Ett litet prov är en observation, inte ett långsiktigt beteende.
 - Okänt matchdatum markeras och ger ingen aktualitetsviktning. Importtid används aldrig som matchdatum.

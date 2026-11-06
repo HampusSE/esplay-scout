@@ -4,7 +4,7 @@
 
 För varje spelare, runda och mättid 10/20/30 sekunder väljs det närmaste levande positionsprovet inom ±1 sekund från `freeze_end + mättid`. Ingen extrapolering görs. Spelare utan ett sådant prov ingår inte i nämnaren. Sida tas från positionsprovet, inte en matchövergripande lagetikett.
 
-Om källan innehåller `last_place_name` används detta nav-områdesnamn. Det är en observation från kartans navigationsdata och ska inte automatiskt tolkas som en etablerad taktisk callout. I annat fall används radarcell på 0,1 × 0,1 eller världscell på 256 × 256 källenheter. Olika koordinatrymder blandas inte vid import av samma match.
+Måttet använder radarcell på 0,1 × 0,1 eller världscell på 256 × 256 källenheter. Kartor analyseras separat. Demots `last_place_name` sparas som källmetadata men kan ligga efter rörelsen och används därför inte som positionsbevis. Namngivna taktiska områden kräver framtida kartkalibrering. Olika koordinatrymder blandas inte vid import av samma match.
 
 Täljare: antalet mätbara rundor i den vanligaste regionen/cellen. Nämnare: alla mätbara rundor för den spelaren, kartan, sidan och mättiden. Rå andel är täljare/nämnare. Matchantal avser unika källor och matchnycklar.
 
@@ -20,4 +20,4 @@ Defensiv site, exakta taktiska öppningsrutter, rotationer, CT-pushar, midaggres
 
 ## Lagring och omräkning
 
-Råa normaliserade rundor, positioner och händelser sparas. Deriverade observationer innehåller källmatch och rundnummer. Profiler räknas om vid läsning och lagras som cache; import/radering ogiltigförklarar cachen. Vid ändrad mätdefinition måste observationerna återskapas från de sparade matcherna; någon administrativ omanalysknapp finns ännu inte.
+Råa normaliserade rundor, positioner och händelser sparas. Deriverade observationer innehåller källmatch och rundnummer. Profiler räknas om vid läsning och lagras som cache; import/radering ogiltigförklarar cachen. Vid ändrad mätdefinition kan `POST /api/analysis/rebuild` återskapa observationerna från sparade matchdata utan ny demoimport.

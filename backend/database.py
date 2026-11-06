@@ -73,6 +73,47 @@ class ProfileRow(Base):
     updated_at: Mapped[str]
     data: Mapped[dict]=mapped_column(JSON)
 
+class ImportJobRow(Base):
+    __tablename__='import_jobs'
+    match_id: Mapped[str]=mapped_column(primary_key=True)
+    map: Mapped[str|None]
+    played_at: Mapped[str|None]
+    status: Mapped[str]
+    priority: Mapped[int]=mapped_column(default=0)
+    attempts: Mapped[int]=mapped_column(default=0)
+    next_attempt: Mapped[float]=mapped_column(default=0)
+    updated_at: Mapped[float]
+    artifact: Mapped[str|None]
+    result_id: Mapped[int|None]=mapped_column(ForeignKey('matches.id',ondelete='SET NULL'))
+    reason: Mapped[str|None]
+    players: Mapped[list]=mapped_column(JSON,default=list)
+
+class PipelineStateRow(Base):
+    __tablename__='pipeline_state'
+    key: Mapped[str]=mapped_column(primary_key=True)
+    data: Mapped[dict]=mapped_column(JSON)
+
+
+class SharedCacheRow(Base):
+    __tablename__='shared_cache'
+    player_id: Mapped[str]=mapped_column(primary_key=True)
+    map: Mapped[str]=mapped_column(primary_key=True)
+    updated_at: Mapped[float]
+    data: Mapped[list]=mapped_column(JSON)
+class SharedIdentityRow(Base):
+    __tablename__='shared_identities'
+    esplay_id: Mapped[str]=mapped_column(primary_key=True)
+    player_id: Mapped[str]
+    updated_at: Mapped[float]
+class SyncOutboxRow(Base):
+    __tablename__='sync_outbox'
+    match_id: Mapped[int]=mapped_column(ForeignKey('matches.id',ondelete='CASCADE'),primary_key=True)
+    status: Mapped[str]
+    attempts: Mapped[int]=mapped_column(default=0)
+    next_attempt: Mapped[float]=mapped_column(default=0)
+    reason: Mapped[str|None]
+
+
 def database(url=None):
     url=url or os.getenv('SCOUT_DATABASE_URL','sqlite:///./data/scout.db')
     if url.startswith('sqlite:///'):

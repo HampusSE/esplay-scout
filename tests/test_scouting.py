@@ -30,7 +30,7 @@ def test_compact_summary_requires_verified_identity_and_samples(client):
     link={'esplay_id':'123','player_id':'76561198000000001','source_url':'https://esplay.com/u/SyntheticVerifiedProfile'}
     assert client.post('/api/identities',json=link).status_code==200
     result=client.get('/api/scouting?player_id=esplay:123&map=de_test').json()
-    assert result['text']=='Otillräcklig data'
+    assert result['text']=='Otillräcklig kartdata'
     assert result['tags']==[] and result['matches']==1 and result['updated_at']
     assert result['metrics'] and all('evidence' not in m for m in result['metrics'])
     assert all(not m['sufficient'] for m in result['metrics'])
@@ -44,3 +44,14 @@ def test_friendly_fire_is_not_an_opening_duel():
     r=data['rounds'][0];r['positions'] += [{'player_id':'test-player','t':1000,'x':.2,'y':.4,'side':'ct'},{'player_id':'friend','t':1000,'x':.3,'y':.4,'side':'ct'}]
     r['events']=[{'type':'kill','t':5000,'player_id':'test-player','target_id':'friend'}]
     assert not [o for o in observations(Match.model_validate(data)) if o['metric']=='opening_duel']
+
+def test_damage_and_routes_remain_observations_not_aggression(monkeypatch):
+ from backend.maps import MAPS
+ monkeypatch.setitem(MAPS,'de_synthetic',{'calibration':{'posX':0,'posY':0,'scale':1,'radarSize':1024},'callouts':[],'regions':[{'name':'Syntetiskt område','polygon':[[0,0],[300,0],[300,300],[0,300]]}]})
+ d=fixture();d.update(map='de_synthetic',coordinate_space='world',source='demo',parser_version='demo-v2');d['players'].append({'id':'opponent','name':'Syntetisk motspelare'})
+ r=d['rounds'][0];r['positions']=[{'player_id':'test-player','t':t,'x':100,'y':-100,'side':'ct'} for t in (1000,11000,21000,31000)]+[{'player_id':'opponent','t':1000,'x':150,'y':-150,'side':'t'}]
+ r['events']=[{'type':'damage','t':5000,'player_id':'test-player','target_id':'opponent','damage':25}]
+ rows=observations(Match.model_validate(d));damage=[o for o in rows if o['metric']=='damage_0_20s' and o['player_id']=='test-player'];route=[o for o in rows if o['metric']=='areas_10_30s']
+ assert damage[0]['value']=='Gör skada' and route[0]['value'].count('Syntetiskt område')==3
+ assert any(o['metric']=='position_0s' for o in rows)
+ assert not any(o['metric'] in ('aggression','re-peek','rotation') for o in rows)

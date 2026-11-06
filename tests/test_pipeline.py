@@ -38,7 +38,7 @@ def test_no_stale_or_dead_samples():
 
 def test_source_callout_cannot_override_coordinates():
     d=fixture();d['rounds'][0]['positions'][0]['region']='Inaktuellt källnamn'
-    assert observations(Match.model_validate(d))[0]['value']=='Radarcell 2,4'
+    assert observations(Match.model_validate(d))[0]['value']=='Okänt område · Radarcell 2,4'
 
 def test_minimum_and_recency():
     rows=observations(Match.model_validate(fixture()))[:1]

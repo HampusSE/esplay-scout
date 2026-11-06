@@ -54,12 +54,12 @@ Behörigheter: `activeTab`, `scripting`, innehållsskript endast på stödda Esp
 ## Analys och begränsningar
 
 - Position efter 10, 20 och 30 sekunder mäts med högst en sekunds tidsavvikelse. Döda spelare ingår inte.
-- Positionsmåtten använder koordinatceller, utan gissade callouts eller bombsites. Demots nav-områdesnamn sparas som källmetadata men kan vara inaktuella och används inte som positionsbevis.
+- Mirage får namngivna närområden genom kalibrerade callout-referenser. Matchningen är ungefärlig och märks med ”Nära”. Punkter utan nära referens behåller koordinatcell under ”Okänt område”. Demots nav-områdesnamn används inte som positionsbevis.
 - Varje resultat visar täljare, nämnare, matchantal, tillgängligt datumintervall och källrundor.
 - Standardtröskel är 10 mätbara rundor i minst 3 matcher per mått, karta och sida. Ett litet prov är en observation, inte ett långsiktigt beteende.
 - Okänt matchdatum markeras och ger ingen aktualitetsviktning. Importtid används aldrig som matchdatum.
 - Aggression, re-peek, lineupidentifiering och taktiska motdrag är ännu inte implementerade. De visas som saknat stöd.
-- Rörelsevyn är schematisk och kalibrerar skalan efter rundans positioner. Den visar ingen korrekt kartbild och ska inte användas som radaröverlägg.
+- Rörelsevyn använder lokala, kalibrerade kartbilder för Mirage, Dust II, Inferno, Ancient, Anubis, Nuke och Cache. Nuke visar endast övre plan. Kartbilderna är förenklade illustrationer och kan släpa efter speluppdateringar. Se [docs/KARTOR.md](docs/KARTOR.md).
 - Demoparsern tar cirka två positionsprov per sekund. Warmup filtreras bort; rundor och frysslut härleds från demots observerade tillstånd. Liveformatändringar kan kräva parseruppdatering.
 
 Exakta definitioner: [docs/METRIKER.md](docs/METRIKER.md).
@@ -92,7 +92,7 @@ SQLite är standard. SQLAlchemy-modellerna kan användas med PostgreSQL genom da
 
 ## Före automatisk lobbyscouting
 
-Behörig Esplay-förstarunda behöver exporteras utan hemligheter och valideras. Därefter krävs verifierad rätt till återanvändning, exakt koppling mellan Esplay- och Steam-ID, lagidentifiering, kartkalibrering och större aktuella matchprov. Automatisk hämtning av matchhistorik och premiumrundor ingår inte.
+Behörig Esplay-förstarunda behöver exporteras utan hemligheter och valideras. Därefter krävs verifierad rätt till återanvändning, exakt koppling mellan Esplay- och Steam-ID, lagidentifiering, utökad callout-kalibrering och större aktuella matchprov. Automatisk hämtning av matchhistorik och premiumrundor ingår inte.
 
 ## Källor och licens
 

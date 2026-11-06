@@ -10,6 +10,7 @@ from .database import database, MatchRow, PlayerRow, ParticipantRow, RoundRow, P
 from .schema import Match
 from .analysis import observations, aggregate
 from .parsers import parse_demo, DEMO_PARSER_VERSION
+from .maps import MAPS
 
 def create_app(db_url=None):
     app=FastAPI(title='Esplay Scout',version='0.1.0')
@@ -62,6 +63,9 @@ def create_app(db_url=None):
 
     @app.get('/api/health')
     def health(): return {'status':'ok','esplay_live':'unverified','demo_parser':'demoparser2'}
+
+    @app.get('/api/maps')
+    def maps(): return MAPS
 
     @app.post('/api/analysis/rebuild')
     def rebuild():

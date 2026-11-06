@@ -2,6 +2,7 @@
 import math, os
 from collections import Counter
 from datetime import datetime, timezone
+from .maps import landmark
 
 def observations(match):
     if match.source=='demo' and match.parser_version!='demo-v2': return []
@@ -15,8 +16,10 @@ def observations(match):
                 if not eligible: continue
                 p=min(eligible,key=lambda p:abs(p.t-target))
                 # Source last_place_name can lag behind movement. Only coordinates determine this metric.
-                label=(f'Radarcell {math.floor(p.x*10)},{math.floor(p.y*10)}' if match.coordinate_space=='radar' else f'Världscell {math.floor(p.x/256)},{math.floor(p.y/256)}')
-                result.append({'player_id':player.id,'round':r.number,'side':p.side,'metric':f'position_{seconds}s','value':label,'x':p.x,'y':p.y,'t':p.t,'date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
+                location=landmark(match.map,p.x,p.y,p.z,match.coordinate_space)
+                fallback=(f'Radarcell {math.floor(p.x*10)},{math.floor(p.y*10)}' if match.coordinate_space=='radar' else f'Världscell {math.floor(p.x/256)},{math.floor(p.y/256)}')
+                label=location['label'] if location else 'Okänt område · '+fallback
+                result.append({'player_id':player.id,'round':r.number,'side':p.side,'metric':f'position_{seconds}s','value':label,'x':p.x,'y':p.y,'z':p.z,'coordinate_space':match.coordinate_space,'location':location,'t':p.t,'date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
     return result
 
 def aggregate(rows, min_rounds=None, min_matches=None):

@@ -1,0 +1,235 @@
+{
+  "de_mirage": {
+    "name": "Mirage",
+    "calibration": {
+      "posX": -3230,
+      "posY": 1713,
+      "scale": 5,
+      "radarSize": 1024
+    },
+    "image": "/maps/mirage.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": null,
+    "callouts": [
+      {
+        "name": "Window",
+        "x": 422,
+        "y": 475,
+        "radius": 38
+      },
+      {
+        "name": "Sniper’s Nest",
+        "x": 396,
+        "y": 560.1,
+        "radius": 42
+      },
+      {
+        "name": "B Apartments",
+        "x": 243.5,
+        "y": 190.1,
+        "radius": 55
+      },
+      {
+        "name": "House",
+        "x": 648.5,
+        "y": 180.1,
+        "radius": 50
+      },
+      {
+        "name": "Side Alley",
+        "x": 861,
+        "y": 247.6,
+        "radius": 55
+      },
+      {
+        "name": "Ladder Room",
+        "x": 443.5,
+        "y": 362.6,
+        "radius": 32
+      },
+      {
+        "name": "Back Alley",
+        "x": 591,
+        "y": 265.1,
+        "radius": 50
+      },
+      {
+        "name": "Jungle",
+        "x": 476,
+        "y": 650.1,
+        "radius": 36
+      },
+      {
+        "name": "CT Spawn",
+        "x": 295.2,
+        "y": 721.4,
+        "radius": 65
+      },
+      {
+        "name": "T Ramp",
+        "x": 748.5,
+        "y": 667.6,
+        "radius": 55
+      },
+      {
+        "name": "T Spawn",
+        "x": 897.7,
+        "y": 372.4,
+        "radius": 65
+      },
+      {
+        "name": "Top Mid",
+        "x": 741,
+        "y": 522.6,
+        "radius": 65
+      },
+      {
+        "name": "Catwalk",
+        "x": 621,
+        "y": 427.6,
+        "radius": 45
+      },
+      {
+        "name": "Mid",
+        "x": 613.5,
+        "y": 520.1,
+        "radius": 65
+      },
+      {
+        "name": "A Site",
+        "x": 595.2,
+        "y": 769.4,
+        "radius": 75
+      },
+      {
+        "name": "B Site",
+        "x": 252.2,
+        "y": 252.6,
+        "radius": 65
+      },
+      {
+        "name": "Stairs",
+        "x": 553.5,
+        "y": 657.6,
+        "radius": 30
+      },
+      {
+        "name": "Connector",
+        "x": 511,
+        "y": 587.6,
+        "radius": 40
+      },
+      {
+        "name": "Underpass",
+        "x": 551,
+        "y": 260.1,
+        "radius": 35
+      },
+      {
+        "name": "Market",
+        "x": 181,
+        "y": 422.6,
+        "radius": 65
+      },
+      {
+        "name": "Scaffolding",
+        "x": 653.5,
+        "y": 745.1,
+        "radius": 30
+      },
+      {
+        "name": "Palace Alley",
+        "x": 883.5,
+        "y": 495.1,
+        "radius": 45
+      }
+    ],
+    "callout_source": "https://csbepro.com/counter-strike-2/mirage/",
+    "callout_method": "Närmaste referens inom begränsad radie; uppskattat närområde, inga exakta områdesgränser. Radier valda av Esplay Scout."
+  },
+  "de_dust2": {
+    "name": "Dust II",
+    "calibration": {
+      "posX": -2476,
+      "posY": 3239,
+      "scale": 4.4,
+      "radarSize": 1024
+    },
+    "image": "/maps/dust2.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": null,
+    "callouts": []
+  },
+  "de_anubis": {
+    "name": "Anubis",
+    "calibration": {
+      "posX": -2796,
+      "posY": 3328,
+      "scale": 5.22,
+      "radarSize": 1024
+    },
+    "image": "/maps/anubis.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": null,
+    "callouts": []
+  },
+  "de_inferno": {
+    "name": "Inferno",
+    "calibration": {
+      "posX": -2087,
+      "posY": 3870,
+      "scale": 4.9,
+      "radarSize": 1024
+    },
+    "image": "/maps/inferno.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": null,
+    "callouts": []
+  },
+  "de_ancient": {
+    "name": "Ancient",
+    "calibration": {
+      "posX": -2953,
+      "posY": 2164,
+      "scale": 5,
+      "radarSize": 1024
+    },
+    "image": "/maps/ancient.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": null,
+    "callouts": []
+  },
+  "de_nuke": {
+    "name": "Nuke",
+    "calibration": {
+      "posX": -3453,
+      "posY": 2887,
+      "scale": 7,
+      "radarSize": 1024
+    },
+    "image": "/maps/nuke.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": "Upper level only; no lower-level drawing is included.",
+    "callouts": []
+  },
+  "de_cache": {
+    "name": "Cache",
+    "calibration": {
+      "posX": -2000,
+      "posY": 3250,
+      "scale": 5.5,
+      "radarSize": 1024
+    },
+    "image": "/maps/cache.svg",
+    "source": "https://github.com/setposgg/cs2-minimaps",
+    "license": "CC BY 4.0",
+    "note": null,
+    "callouts": []
+  }
+}

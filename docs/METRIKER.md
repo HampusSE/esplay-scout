@@ -6,7 +6,7 @@ För varje spelare, runda och mättid 10/20/30 sekunder väljs det närmaste lev
 
 För demoimport krävs parser v2: frysslut är den första observerade livepositionstiden efter en faktisk freeze-period inom rundgruppen. Ett avslutssegment från föregående runda används inte. Äldre demoimporters tidsmått visas först efter omimport med v2. Grupper utan observerad freeze-till-live-övergång hoppas över.
 
-Måttet använder radarcell på 0,1 × 0,1 eller världscell på 256 × 256 källenheter. Kartor analyseras separat. Demots `last_place_name` sparas som källmetadata men kan ligga efter rörelsen och används därför inte som positionsbevis. Namngivna taktiska områden kräver framtida kartkalibrering. Olika koordinatrymder blandas inte vid import av samma match.
+Måttet använder namngivna närområden när kartregistret har en närliggande callout-referens (för närvarande Mirage). De märks med ”Nära” och är inte exakta polygoner; se [KARTOR.md](KARTOR.md). Utanför täckningen visas ”Okänt område” med radarcell på 0,1 × 0,1 eller världscell på 256 × 256 källenheter. Kartor analyseras separat. Demots `last_place_name` sparas som källmetadata men används inte som positionsbevis.
 
 Täljare: antalet mätbara rundor i den vanligaste regionen/cellen. Nämnare: alla mätbara rundor för den spelaren, kartan, sidan och mättiden. Rå andel är täljare/nämnare. Matchantal avser unika källor och matchnycklar.
 

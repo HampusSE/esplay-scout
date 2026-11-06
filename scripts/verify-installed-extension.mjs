@@ -14,7 +14,7 @@ try{
  await page.locator('.esplay-scout-inline').first().waitFor({timeout:15000});
  await page.waitForFunction(()=>{const links=Array.from(document.querySelectorAll('div.truncate.pl-1.py-1 a.truncate')).filter(a=>a.textContent?.trim());return links.length>0&&links.every(a=>a.parentElement?.parentElement?.querySelector('.esplay-scout-inline'));},{timeout:15000});
  const count=await page.locator('.esplay-scout-inline').count();
- const states=await page.locator('.esplay-scout-inline').evaluateAll(nodes=>nodes.map(n=>n.shadowRoot?.querySelector('span')?.dataset.state));
+ const states=await page.locator('.esplay-scout-inline').evaluateAll(nodes=>nodes.map(n=>n.shadowRoot?.textContent?.includes('offline')?'offline':'connected'));
  if(states.some(state=>state==='offline'))throw Error('Tillägget laddades men lokal scoutingdatabas kunde inte nås');
  await page.locator('.esplay-scout-inline').last().scrollIntoViewIfNeeded();
  await page.screenshot({path:'test-results/installed-extension.png',fullPage:true});

@@ -6,7 +6,9 @@ Lokal scouting för CS2 med spårbara positionsobservationer. Projektet använde
 
 Lokal demoimport, SQLite-lagring, positionsanalys och deltagande i första duellen fungerar. Verklig Esplay-demo har importerats och räknats om lokalt. Ingen användares matchdata ingår i repot.
 
-Version 0.2 har ett gemensamt designsystem för webbapp och tillägg, säkrare positionsnamn och inline-scouting för verifierad testlobby. Rapporter med otillräckligt underlag drar inga långsiktiga slutsatser. Osäkra positionsnamn och råa koordinater visas inte.
+Version 0.3 har en isolerad inställningspanel, sparade tilläggsinställningar och verifierad samkörning med Esplay Enhancer 2.4.22. Se [kompatibilitetsrapporten](docs/KOMPATIBILITET-0.3.md) för testomfång och begränsningar.
+
+Version 0.2 införde ett gemensamt designsystem för webbapp och tillägg, säkrare positionsnamn och inline-scouting för verifierad testlobby. Rapporter med otillräckligt underlag drar inga långsiktiga slutsatser. Osäkra positionsnamn och råa koordinater visas inte.
 
 Esplays aktuella metadata visar 51 aktiva kartposter, inklusive alternativa pooler. Alla finns i registret, men bara sju har licensierad och kalibrerad radar i projektet. **44 kartors bilder/kalibrering samt Nukes nedre bild återstår. Fullständigt kartstöd är inte färdigt.** Se [produktstatus och exakta blockerare](docs/PRODUKTITERATION.md).
 

@@ -28,7 +28,7 @@ test('inline scouting med stabilt metadata-ID och dynamisk omrendering',async({p
   (window as any).lookups=[];
   (window as any).chrome={runtime:{lastError:null,onMessage:{addListener:(fn:any)=>{(window as any).testListener=fn;}},sendMessage:(message:any,callback:any)=>{
    if(message.type==='maps')callback({ok:true,data:{de_mirage:{esplay_id:5,name:'Mirage'}}});
-   else{(window as any).lookups.push(message);callback({ok:true,data:message.map?{status:'insufficient',text:'Otillräcklig data'}:{status:'waiting',text:'Inväntar kartval'}});}
+   else{(window as any).lookups.push(message);callback({ok:true,data:message.map?{status:'insufficient',text:'Otillräcklig data',tags:[]}:{status:'waiting',text:'Inväntar kartval'}});}
   }}};
  });
  await page.addScriptTag({content:await readFile('extension/dist/content.js','utf8')});

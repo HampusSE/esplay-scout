@@ -6,6 +6,7 @@ from urllib.parse import urlencode,urlparse
 from sqlalchemy import select
 from .database import SharedCacheRow,SharedIdentityRow,SyncOutboxRow,PipelineStateRow,MatchRow,ObservationRow,IdentityRow,ImportJobRow
 from .maps import MAPS
+from .versions import ANALYSIS_VERSION,geometry_version
 
 CONSENT_VERSION='scout-share-v1'
 class SharedSync:
@@ -64,13 +65,15 @@ class SharedSync:
  def ingest(self,packet):
   # Independently validate server responses; no remote payload becomes executable
   # or a trusted map definition. The server cannot change local identity links.
-  if packet.get('analysis_version')!=1 or not re.fullmatch('[a-f0-9]{64}',packet.get('match_hash','')):raise ValueError('Invalid shared match')
+  if packet.get('analysis_version')!=ANALYSIS_VERSION or not re.fullmatch('[a-f0-9]{64}',packet.get('match_hash','')):raise ValueError('Invalid shared match')
   if packet.get('map') not in MAPS:raise ValueError('Unknown shared map')
   values=packet.get('observations',[])
   if len(values)>2500:raise ValueError('Shared observations too large')
   allowed={'position_0s','position_10s','position_20s','position_30s','areas_10_30s','opening_duel','damage_0_20s'}
+  compatible=not MAPS.get(packet['map'],{}).get('volumes') or packet.get('geometry_version')==geometry_version(packet['map'])
   grouped={}
   for o in values:
+   if not compatible and (o.get('metric','').startswith('position_') or o.get('metric')=='areas_10_30s'):continue
    if not re.fullmatch(r'\d{17}',str(o.get('player_id',''))) or o.get('side') not in ('ct','t') or o.get('metric') not in allowed:raise ValueError('Invalid shared observation')
    import math
    if any(k in o and (not isinstance(o[k],(float,int)) or not math.isfinite(o[k]) or abs(o[k])>1e6) for k in ('x','y','z')):raise ValueError('Invalid shared coordinate')
@@ -92,6 +95,7 @@ class SharedSync:
   try:
    packet=self.request('/v1/matches/'+digest)
    if packet.get('match_hash')!=digest:raise ValueError('Shared hash mismatch')
+   if packet.get('geometry_version')!=geometry_version(packet.get('map')):return None
    self.ingest(packet);return packet
   except Exception:return None
  def refresh(self,player,map_name):
@@ -131,8 +135,8 @@ class SharedSync:
      values.append({k:o[k] for k in ('player_id','round','side','metric','value','x','y','z') if k in o})
    ids={r['player_id'] for r in values};links=db.scalars(select(IdentityRow).where(IdentityRow.player_id.in_(ids))).all()
    alias=next((a for a in db.scalars(select(ImportJobRow.match_id).where(ImportJobRow.result_id==mid)).all() if re.fullmatch(r'[A-Za-z0-9]{12}',a)),None)
-   geometry=MAPS.get(match.map,{});geometry_hash=hashlib.sha256(json.dumps({'calibration':geometry.get('calibration'),'volumes':geometry.get('volumes')},sort_keys=True).encode()).hexdigest()
-   return {'match_hash':match.source_id,'provider_id':alias,'analysis_version':1,'map':match.map,'played_at':match.payload.get('played_at'),'geometry_version':geometry_hash,'observations':values,'identities':[{'esplay_id':i.esplay_id,'steam_id':i.player_id,'proof_hash':hashlib.sha256(i.source_url.encode()).hexdigest()} for i in links],'consent_version':CONSENT_VERSION,'rights_reference':self.rights}
+   geometry_hash=geometry_version(match.map)
+   return {'match_hash':match.source_id,'provider_id':alias,'analysis_version':ANALYSIS_VERSION,'map':match.map,'played_at':match.payload.get('played_at'),'geometry_version':geometry_hash,'observations':values,'identities':[{'esplay_id':i.esplay_id,'steam_id':i.player_id,'proof_hash':hashlib.sha256(i.source_url.encode()).hexdigest()} for i in links],'consent_version':CONSENT_VERSION,'rights_reference':self.rights}
  def seed_outbox(self):
   with self.sessions.begin() as db:
    known=set(db.scalars(select(SyncOutboxRow.match_id)).all())

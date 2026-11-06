@@ -29,4 +29,6 @@ def compact_legacy_storage(engine, url):
     with engine.begin() as db:
         for table in ('positions','events','rounds'):
             if table in legacy:db.exec_driver_sql('DROP TABLE '+table)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as db:
+        db.exec_driver_sql("VACUUM")
     return backup

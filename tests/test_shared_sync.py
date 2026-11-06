@@ -51,3 +51,16 @@ def test_shared_fetches_are_throttled_and_cross_site_triggers_rejected(client):
  s=client.app.state.shared_sync;s.transport=SyntheticSharedService();s.schedule('esplay:123');s.schedule('esplay:123');assert len(s.tasks)==1
  assert client.get('/api/scouting?player_id=76561198000000001&map=de_mirage',headers={'sec-fetch-site':'cross-site'}).status_code==403
 from tests.test_pipeline import client
+
+
+def test_shared_identity_expires_and_authoritative_revocation_clears_cache(tmp_path):
+ import time
+ from backend.database import SharedIdentityRow
+ from backend.main import create_app
+ app=create_app('sqlite:///'+str(tmp_path/'identity.db'))
+ sync=app.state.shared_sync;sync.transport=lambda path,payload=None:{'identities':[]}
+ with sync.sessions.begin() as db:db.add(SharedIdentityRow(esplay_id='123',player_id='76561198000000001',updated_at=time.time()-90000))
+ assert sync.identity('123') is None
+ sync.refresh('esplay:123',None)
+ with sync.sessions() as db:assert db.get(SharedIdentityRow,'123') is None
+ assert '123' in sync.negative_identities

@@ -14,7 +14,7 @@ from .parsers import parse_demo, DEMO_PARSER_VERSION
 from .maps import MAPS, resolve_map_key
 
 def create_app(db_url=None):
-    app=FastAPI(title='Esplay Scout',version='0.2.0')
+    app=FastAPI(title='Esplay Scout',version='0.3.0')
     sessions=database(db_url)
     app.state.sessions=sessions
     app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'],allow_methods=['GET','POST','DELETE'],allow_headers=['Content-Type'])
@@ -131,6 +131,7 @@ def create_app(db_url=None):
             player=db.get(PlayerRow,player_id)
             if not player: return {'status':'missing','text':'Ingen scoutingdata'}
             count=db.scalar(select(func.count()).select_from(ParticipantRow).where(ParticipantRow.player_id==player_id))
+            updated=db.scalar(select(func.max(ProfileRow.updated_at)).where(ProfileRow.player_id==player_id))
         if not map: return {'status':'waiting','text':f'{count} analyserade matcher · inväntar kartval'}
         result=profile(player_id,map,side)
         parts=[]
@@ -139,7 +140,7 @@ def create_app(db_url=None):
         if position: parts.append(f"{position['value']} vid {position['metric'].removeprefix('position_').removesuffix('s')} s")
         duel=next((m for m in result['metrics'] if m['metric']=='opening_duel' and m['sufficient']),None)
         if duel: parts.append(f"Första duellen {round(duel['numerator']/duel['denominator']*100)} %")
-        return {'status':result['status'],'text':' · '.join(parts) if parts else ('Otillräcklig data' if result['metrics'] else 'Ingen scoutingdata'),'name':player.name,'map':map,'side':side,'matches':count}
+        return {'status':result['status'],'text':' · '.join(parts) if parts else ('Otillräcklig data' if result['metrics'] else 'Ingen scoutingdata'),'name':player.name,'map':map,'side':side,'matches':max((m['matches'] for m in result['metrics']),default=0),'updated_at':updated,'tags':parts,'metrics':[{k:v for k,v in m.items() if k!='evidence'} for m in result['metrics']]}
 
     @app.post('/api/analysis/rebuild')
     def rebuild():

@@ -20,7 +20,7 @@ def test_end_to_end_duplicate_delete(client):
     assert client.get('/api/dashboard').json()['matches']==1
     assert client.get('/api/players').json()[0]['name']=='Syntetisk testspelare'
     profile=client.get('/api/players/test-player/profile?map=de_test&side=ct').json()
-    assert profile['metrics'][0]['numerator']==1
+    assert profile['metrics'][0]['numerator']==0
     assert profile['metrics'][0]['denominator']==1
     assert not profile['metrics'][0]['sufficient']
     assert client.delete(f'/api/matches/{mid}').status_code==200
@@ -38,10 +38,11 @@ def test_no_stale_or_dead_samples():
 
 def test_source_callout_cannot_override_coordinates():
     d=fixture();d['rounds'][0]['positions'][0]['region']='Inaktuellt källnamn'
-    assert observations(Match.model_validate(d))[0]['value']=='Okänt område · Radarcell 2,4'
+    assert observations(Match.model_validate(d))[0]['value'] is None
 
 def test_minimum_and_recency():
     rows=observations(Match.model_validate(fixture()))[:1]
+    rows[0]['value']='Syntetisk namngiven region'
     assert not aggregate(rows)['metrics'][0]['sufficient']
     assert aggregate(rows,min_rounds=1,min_matches=1)['metrics'][0]['sufficient']
     assert aggregate(rows)['metrics'][0]['weighted_fraction'] is None

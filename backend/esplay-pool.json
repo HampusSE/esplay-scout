@@ -1,0 +1,313 @@
+{
+  "source": "https://esplay.com/api/globals/maps/get",
+  "verified_at": "2026-11-06",
+  "disabled_flag": 1,
+  "maps": [
+    {
+      "id": 1,
+      "name": "Ancient",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 2,
+      "name": "Anubis",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 3,
+      "name": "Dust II",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 4,
+      "name": "Inferno",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 5,
+      "name": "Mirage",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 6,
+      "name": "Nuke",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 7,
+      "name": "Vertigo",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 9,
+      "name": "Overpass",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 12,
+      "name": "Train",
+      "flags": 12,
+      "workshop_id": null
+    },
+    {
+      "id": 14,
+      "name": "de_rats 1337",
+      "flags": 8,
+      "workshop_id": 3161693626
+    },
+    {
+      "id": 18,
+      "name": "Ravine Wingman",
+      "flags": 8,
+      "workshop_id": 3121051997
+    },
+    {
+      "id": 19,
+      "name": "Assembly Wingman",
+      "flags": 8,
+      "workshop_id": 3071005299
+    },
+    {
+      "id": 21,
+      "name": "Foroglio Wingman",
+      "flags": 8,
+      "workshop_id": 3132854332
+    },
+    {
+      "id": 22,
+      "name": "Memento Wingman",
+      "flags": 8,
+      "workshop_id": 3165559377
+    },
+    {
+      "id": 23,
+      "name": "Maginot Wingman",
+      "flags": 8,
+      "workshop_id": 3195399109
+    },
+    {
+      "id": 25,
+      "name": "Bounce",
+      "flags": 24,
+      "workshop_id": 3088183343
+    },
+    {
+      "id": 26,
+      "name": "Aim Pistols Only",
+      "flags": 8,
+      "workshop_id": 3139172262
+    },
+    {
+      "id": 27,
+      "name": "Pool Day",
+      "flags": 8,
+      "workshop_id": null
+    },
+    {
+      "id": 29,
+      "name": "Aim_training6",
+      "flags": 8,
+      "workshop_id": 3181636948
+    },
+    {
+      "id": 30,
+      "name": "Waterfront Wingman",
+      "flags": 8,
+      "workshop_id": 3070208661
+    },
+    {
+      "id": 34,
+      "name": "Aim Metro",
+      "flags": 8,
+      "workshop_id": 3273620285
+    },
+    {
+      "id": 38,
+      "name": "Rats_kitchoon",
+      "flags": 8,
+      "workshop_id": 3071818846
+    },
+    {
+      "id": 42,
+      "name": "Subway",
+      "flags": 8,
+      "workshop_id": 3251471042
+    },
+    {
+      "id": 43,
+      "name": "Assault",
+      "flags": 8,
+      "workshop_id": 3079872050
+    },
+    {
+      "id": 44,
+      "name": "Cbble",
+      "flags": 12,
+      "workshop_id": 3329387648
+    },
+    {
+      "id": 45,
+      "name": "Tuscan",
+      "flags": 12,
+      "workshop_id": 3267671493
+    },
+    {
+      "id": 46,
+      "name": "Thera",
+      "flags": 12,
+      "workshop_id": 3121217565
+    },
+    {
+      "id": 47,
+      "name": "Season",
+      "flags": 12,
+      "workshop_id": 3073892687
+    },
+    {
+      "id": 50,
+      "name": "Dirty 1on1",
+      "flags": 8,
+      "workshop_id": 3830895044
+    },
+    {
+      "id": 51,
+      "name": "Aim_Map",
+      "flags": 8,
+      "workshop_id": 3159423932
+    },
+    {
+      "id": 53,
+      "name": "Mirage mirror",
+      "flags": 8,
+      "workshop_id": 3112468244
+    },
+    {
+      "id": 58,
+      "name": "Lake Wingman",
+      "flags": 8,
+      "workshop_id": 3219506727
+    },
+    {
+      "id": 59,
+      "name": "Dust 2 Wingman",
+      "flags": 8,
+      "workshop_id": 3413800427
+    },
+    {
+      "id": 60,
+      "name": "Aim Ak-Colt",
+      "flags": 8,
+      "workshop_id": 3084655438
+    },
+    {
+      "id": 71,
+      "name": "Aim_Esplay",
+      "flags": 8,
+      "workshop_id": 3451144212
+    },
+    {
+      "id": 72,
+      "name": "Shipyard",
+      "flags": 8,
+      "workshop_id": 3071052718
+    },
+    {
+      "id": 74,
+      "name": "Old Cache",
+      "flags": 8,
+      "workshop_id": 3413549272
+    },
+    {
+      "id": 75,
+      "name": "Prodigy",
+      "flags": 8,
+      "workshop_id": 3101490275
+    },
+    {
+      "id": 76,
+      "name": "de_sharkgaming",
+      "flags": 8,
+      "workshop_id": 3236136203
+    },
+    {
+      "id": 77,
+      "name": "Aim Pantamera",
+      "flags": 24,
+      "workshop_id": 3459966978
+    },
+    {
+      "id": 79,
+      "name": "Aztec",
+      "flags": 8,
+      "workshop_id": 3070960099
+    },
+    {
+      "id": 82,
+      "name": "Metizport",
+      "flags": 24,
+      "workshop_id": 3480884002
+    },
+    {
+      "id": 83,
+      "name": "Subzero",
+      "flags": 8,
+      "workshop_id": 3270832263
+    },
+    {
+      "id": 84,
+      "name": "Dogtown",
+      "flags": 8,
+      "workshop_id": 3414036782
+    },
+    {
+      "id": 86,
+      "name": "Aim Alliance",
+      "flags": 8,
+      "workshop_id": 3553717708
+    },
+    {
+      "id": 97,
+      "name": "IDA Aim Map",
+      "flags": 8,
+      "workshop_id": 3442020687
+    },
+    {
+      "id": 99,
+      "name": "Poseidon",
+      "flags": 8,
+      "workshop_id": 3522144043
+    },
+    {
+      "id": 100,
+      "name": "Sanctum",
+      "flags": 8,
+      "workshop_id": 3643331442
+    },
+    {
+      "id": 101,
+      "name": "Splinter",
+      "flags": 8,
+      "workshop_id": 3691046714
+    },
+    {
+      "id": 102,
+      "name": "Cache",
+      "flags": 14,
+      "workshop_id": null
+    },
+    {
+      "id": 103,
+      "name": "Rush",
+      "flags": 24,
+      "workshop_id": null
+    }
+  ]
+}

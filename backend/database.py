@@ -23,6 +23,12 @@ class PlayerRow(Base):
     name: Mapped[str]
     last_observed: Mapped[str]
 
+class IdentityRow(Base):
+    __tablename__='identity_links'
+    esplay_id: Mapped[str]=mapped_column(primary_key=True)
+    player_id: Mapped[str]=mapped_column(ForeignKey('players.id',ondelete='CASCADE'))
+    source_url: Mapped[str]
+
 class ParticipantRow(Base):
     __tablename__='participants'
     match_id: Mapped[int]=mapped_column(ForeignKey('matches.id',ondelete='CASCADE'),primary_key=True)

@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, delete, func
 from sqlalchemy.exc import IntegrityError
-from .database import database, MatchRow, PlayerRow, ParticipantRow, RoundRow, PositionRow, EventRow, ObservationRow, ProfileRow
-from .schema import Match
+from .database import database, MatchRow, PlayerRow, ParticipantRow, RoundRow, PositionRow, EventRow, ObservationRow, ProfileRow, IdentityRow
+from .schema import Match, Strict
+from pydantic import Field
 from .analysis import observations, aggregate
 from .parsers import parse_demo, DEMO_PARSER_VERSION
 from .maps import MAPS
@@ -66,6 +67,44 @@ def create_app(db_url=None):
 
     @app.get('/api/maps')
     def maps(): return MAPS
+
+    @app.get('/api/map-coverage')
+    def map_coverage():
+        return {'verified_at':'2026-11-06','source':'https://esplay.com/api/globals/maps/get','total':len(MAPS),'ready':sum(bool(m.get('image')) for m in MAPS.values()),'blocked':[{'name':m['name'],'reason':m.get('asset_blocker')} for m in MAPS.values() if not m.get('image')]}
+
+    class IdentityLink(Strict):
+        esplay_id:str=Field(pattern=r'^\d{1,12}$')
+        player_id:str=Field(pattern=r'^\d{17}$')
+        source_url:str=Field(pattern=r'^https://esplay\.com/u/[A-Za-z0-9_.%-]+$')
+
+    @app.post('/api/identities')
+    def link_identity(link:IdentityLink):
+        with sessions.begin() as db:
+            if not db.get(PlayerRow,link.player_id): raise HTTPException(404,'Steam-profilen saknar importerad matchdata')
+            current=db.get(IdentityRow,link.esplay_id)
+            if current and current.player_id!=link.player_id: raise HTTPException(409,'Identiteten är redan kopplad till en annan spelare')
+            if not current: db.add(IdentityRow(**link.model_dump()))
+        return {'status':'linked'}
+
+    @app.get('/api/identities/resolve')
+    def resolve_identity(esplay_id:str):
+        with sessions() as db:
+            link=db.get(IdentityRow,esplay_id)
+            return {'player_id':link.player_id if link else None}
+
+    @app.get('/api/scouting')
+    def compact_scouting(player_id:str,map:str|None=None,side:str='ct'):
+        with sessions() as db:
+            if player_id.startswith('esplay:'):
+                link=db.get(IdentityRow,player_id.split(':',1)[1])
+                if not link: return {'status':'missing','text':'Ingen scoutingdata'}
+                player_id=link.player_id
+            player=db.get(PlayerRow,player_id)
+            if not player: return {'status':'missing','text':'Ingen scoutingdata'}
+            count=db.scalar(select(func.count()).select_from(ParticipantRow).where(ParticipantRow.player_id==player_id))
+        if not map: return {'status':'waiting','text':f'{count} analyserade matcher · inväntar kartval'}
+        result=profile(player_id,map,side)
+        return {'status':result['status'],'text':' · '.join(result['summary'][:2]) if result['summary'] else ('Otillräcklig data' if result['metrics'] else 'Ingen scoutingdata'),'name':player.name,'map':map,'side':side,'matches':count}
 
     @app.post('/api/analysis/rebuild')
     def rebuild():

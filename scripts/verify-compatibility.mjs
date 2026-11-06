@@ -74,6 +74,15 @@ for (const label of [
     });
 
     const page = await context.newPage();
+    await page.goto("https://esplay.com/", { waitUntil: "domcontentloaded" });
+    await page
+      .getByRole("button", { name: "Esplay Scout", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Esplay Scout inställningar" })
+      .waitFor();
+    await page.getByRole("button", { name: "Stäng inställningar" }).click();
+    await page.screenshot({ path: `test-results/homepage-${label}.png` });
     await page.goto(url, { waitUntil: "domcontentloaded" });
 
     await page
@@ -202,9 +211,9 @@ for (const label of [
       history.pushState({}, "", "/u/scout-cleanup-check");
     });
 
-    await page
-      .locator("#esplay-scout-root")
-      .waitFor({ state: "detached", timeout: 5000 });
+    await page.waitForTimeout(1000);
+    if ((await page.locator("#esplay-scout-root").count()) !== 1)
+      throw Error("Site settings launcher disappeared");
     if (await page.locator(".esplay-scout-inline").count())
       throw Error("Cleanup failed");
 

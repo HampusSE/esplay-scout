@@ -1,5 +1,14 @@
 # Kompatibilitet och tillägg 0.3
 
+## Uppdatering 0.3.1: inställningar på startsidan
+
+Scout-knappen med text och siktesikon finns nu på alla Esplay-sidor, även startsidan och repriser. Den prioriterar en ledig plats direkt till vänster om kortet med den synliga etiketten ”Nuvarande rank” eller ”Current rank”. Vid platsbrist används en annan uppmätt ledig yta. Placeringen följer DOM-uppdateringar, scroll och ändrad skärmstorlek. Scout ändrar inte rankkortet eller Enhancers meny.
+
+Inställningarnas livscykel är nu separat från lobbyns. När en lobby lämnas tas scoutingrader, lobbyns observatör, polling och väntande anrop bort; inställningsknappen finns kvar. Navigation tillbaka återupptar scouting. Pagehide städar även det globala gränssnittet, och återställning från webbläsarens sidcache startar det igen. Startsidan gör inga match-/spelaruppslag.
+
+Rankankringen och mobilfallback verifieras i en syntetisk startsidesfixture baserad på den synliga ranketiketten. Publik startsida och avslutad match testas även med installerade Scout/Enhancer i Brave. Den personliga inloggade rankrutan är inte tillgänglig i den isolerade testprofilen. Äldre beskrivningar nedan om att panelen tas bort vid lobbybyte ersätts av denna uppdatering. Version 0.3.1 har 13 godkända Playwright-tester inklusive verklig demoimport, startsidans inställningar och återinträde i lobby. Samkörning med installerade tillägg passerade åter i samtliga fyra scenarier.
+
+
 Verifierat 2026-11-06. Resultaten gäller den undersökta versionen och Esplays nuvarande DOM, inte alla framtida ändringar.
 
 ## Officiell referens och undersökning

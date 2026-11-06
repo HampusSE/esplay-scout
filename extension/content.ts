@@ -52,7 +52,7 @@ const css =
 
 :host{all:initial;font-family:Inter,system-ui,sans-serif;color:var(--text);color-scheme:dark}button{font:inherit}button:hover{background:var(--surface-hover)}
 
-.launcher{width:38px;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--accent);display:grid;place-items:center}.launcher svg{width:20px;height:20px}
+.launcher{width:92px;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--accent);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:600}.launcher svg{width:20px;height:20px}
 
 .dialog{width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px;box-shadow:0 16px 60px #0008;animation:appear 150ms var(--ease)}
 
@@ -472,28 +472,59 @@ function positionLauncher() {
       'a,button,input,select,nav,header,img,svg,[role="button"],.esplay-enhancer,#esplay-enhancer-runtime-root',
     ),
   )
-    .filter((e) => !e.closest("#esplay-scout-root"))
+    .filter((e) => {
+      if (e.closest("#esplay-scout-root")) return false;
+      // A decorative hero image is not a control. Its enclosing link, if any,
+      // remains an obstacle, while small logos and icons remain protected.
+      if (e.matches("img,svg") && !e.closest('a,button,[role="button"]')) {
+        const rect = e.getBoundingClientRect();
+        if (rect.width > 300 && rect.height > 160) return false;
+      }
+      return true;
+    })
     .map((e) => e.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0 && r.width < innerWidth * 0.95);
 
-  const points: [number, number][] = [
-    [12, 12],
-    [60, 12],
-    [108, 12],
-    [12, 60],
-  ];
+  // Match the visible rank label, then find its bounded card rather than relying
+  // on Esplay's generated utility-class hierarchy or the account's rank value.
+  const rankLabel = Array.from(document.querySelectorAll("span,p,div")).find(
+    (e) =>
+      visible(e) &&
+      /^(nuvarande rank|current rank)$/i.test(e.textContent?.trim() || "") &&
+      !Array.from(e.children).some((child) =>
+        /^(nuvarande rank|current rank)$/i.test(
+          child.textContent?.trim() || "",
+        ),
+      ),
+  );
+  let card = rankLabel?.parentElement;
+  while (card && card !== document.body) {
+    const r = card.getBoundingClientRect();
+    if (r.width >= 180 && r.width <= 500 && r.height >= 50 && r.height <= 160)
+      break;
+    card = card.parentElement;
+  }
+  const rankRect =
+    card && card !== document.body ? card.getBoundingClientRect() : undefined;
+  if (rankRect) obstacles.push(rankRect);
+  const points: [number, number][] = rankRect
+    ? [[rankRect.left - 104, rankRect.top + (rankRect.height - 38) / 2]]
+    : [];
+  points.push([12, 12], [60, 12], [108, 12], [12, 60]);
   for (let y = innerHeight - 50; y >= 60; y -= 48)
-    points.push([innerWidth - 50, y]);
+    points.push([innerWidth - 104, y]);
   for (let y = 60; y < innerHeight - 50; y += 48) points.push([12, y]);
 
   const chosen = points.find(
     ([x, y]) =>
       x >= 4 &&
+      x + 92 <= innerWidth - 4 &&
       y >= 4 &&
+      y + 38 <= innerHeight - 4 &&
       !obstacles.some(
         (r) =>
           x < r.right + 4 &&
-          x + 38 > r.left - 4 &&
+          x + 92 > r.left - 4 &&
           y < r.bottom + 4 &&
           y + 38 > r.top - 4,
       ),
@@ -515,11 +546,11 @@ function positionLauncher() {
 }
 
 function mount() {
-  if (ui) return;
+  if (ui?.isConnected) return;
   ui = element("div");
   ui.id = "esplay-scout-root";
   ui.style.cssText =
-    "all:initial;position:fixed;z-index:2147483000;display:block;width:38px;height:38px;font:14px/1.5 Inter,system-ui,sans-serif;color:#ececea;";
+    "all:initial;position:fixed;z-index:2147483000;display:block;width:92px;height:38px;font:14px/1.5 Inter,system-ui,sans-serif;color:#ececea;";
   root = ui.attachShadow({ mode: "open" });
   const style = element("style");
   style.textContent = css;
@@ -529,7 +560,7 @@ function mount() {
   button.setAttribute("aria-label", "Esplay Scout");
   button.setAttribute("aria-haspopup", "dialog");
   button.innerHTML =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>Scout</span>';
   button.onclick = openSettings;
   root.append(style, button);
   document.body.append(ui);
@@ -537,8 +568,11 @@ function mount() {
 }
 
 async function refresh(force = false) {
+  mount();
+  positionLauncher();
   const path = location.pathname,
     match = inspect().match;
+  sitePath = path;
   if (!match || path.endsWith("/replay")) {
     if (currentPath) stopLobby();
     return;
@@ -684,7 +718,6 @@ function startLobby() {
   timer = setInterval(() => {
     if (document.visibilityState === "visible") void refresh();
   }, 10000);
-  window.addEventListener("resize", positionLauncher);
 }
 
 function stopLobby() {
@@ -698,11 +731,8 @@ function stopLobby() {
   observer = undefined;
   clearInterval(timer);
   clearTimeout(pending);
-  window.removeEventListener("resize", positionLauncher);
   clearRows();
-  ui?.remove();
-  ui = undefined;
-  root = undefined;
+  root?.querySelector("#esplay-scout-detail")?.remove();
   metadata = null;
   lastMetadata = 0;
   currentPath = "";
@@ -719,21 +749,65 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   }
 });
 
-// One lightweight navigation watcher remains outside the lobby; lobby observers and polling are removed.
-
-const navigation = setInterval(() => {
-  if (location.pathname !== currentPath && (currentPath || inspect().match))
+// Site-wide settings have their own lifecycle; leaving a lobby stops only scouting.
+let siteObserver: MutationObserver | undefined,
+  positionFrame: number | undefined;
+let sitePath = location.pathname,
+  navigation: ReturnType<typeof setInterval> | undefined;
+function queuePosition() {
+  if (positionFrame !== undefined) return;
+  positionFrame = requestAnimationFrame(() => {
+    positionFrame = undefined;
+    mount();
+    positionLauncher();
+  });
+}
+function startSite() {
+  if (siteObserver) return;
+  mount();
+  siteObserver = new MutationObserver((records) => {
+    if (
+      records.every((r) =>
+        (r.target as Element).closest?.(
+          "#esplay-scout-root,.esplay-scout-inline",
+        ),
+      )
+    )
+      return;
+    queuePosition();
+  });
+  siteObserver.observe(document.body, { subtree: true, childList: true });
+  window.addEventListener("resize", queuePosition);
+  window.addEventListener("scroll", queuePosition, {
+    passive: true,
+    capture: true,
+  });
+  navigation = setInterval(() => {
+    if (location.pathname !== sitePath) {
+      sitePath = location.pathname;
+      void refresh(true);
+    }
+  }, 750);
+}
+window.addEventListener("pagehide", () => {
+  clearInterval(navigation);
+  siteObserver?.disconnect();
+  siteObserver = undefined;
+  window.removeEventListener("resize", queuePosition);
+  window.removeEventListener("scroll", queuePosition, true);
+  if (positionFrame !== undefined) cancelAnimationFrame(positionFrame);
+  positionFrame = undefined;
+  stopLobby();
+  ui?.remove();
+  ui = undefined;
+  root = undefined;
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    startSite();
     void refresh(true);
-}, 750);
-
-window.addEventListener(
-  "pagehide",
-  () => {
-    clearInterval(navigation);
-    stopLobby();
-  },
-  { once: true },
-);
+  }
+});
 
 chrome.storage?.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.esplayScoutSettings) {
@@ -750,5 +824,6 @@ void (async () => {
     const saved = await chrome.storage?.local.get("esplayScoutSettings");
     settings = normalize(saved?.esplayScoutSettings);
   } catch {}
+  startSite();
   await refresh();
 })();

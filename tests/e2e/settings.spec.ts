@@ -155,11 +155,14 @@ test("kartbyte, sen Enhancer-injektion, isolering och cleanup", async ({
   });
   expect(collision).toBe(false);
   await page.evaluate(() => history.pushState({}, "", "/u/left-match"));
-  await expect(page.locator("#esplay-scout-root")).toHaveCount(0);
+  await expect(page.locator("#esplay-scout-root")).toHaveCount(1);
   await expect(page.locator(".esplay-scout-inline")).toHaveCount(0);
   await expect(page.locator("[data-component-id]")).toHaveText(
     "Extern statistik",
   );
+  await page.evaluate(() => history.pushState({}, "", "/m/scout-settings"));
+  await expect(page.locator(".esplay-scout-inline")).toHaveCount(1);
+  await expect(page.locator("#esplay-scout-root")).toHaveCount(1);
 });
 test("offline databas återhämtas efter cachetömning utan extra komponenter", async ({
   page,
@@ -178,4 +181,65 @@ test("offline databas återhämtas efter cachetömning utan extra komponenter", 
     "Window vid 20 s",
   );
   await expect(page.locator(".esplay-scout-inline")).toHaveCount(1);
+});
+
+test("startsidan visar Scout till vänster om rank och sparar inställningar utan matchanrop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.route("https://esplay.com/", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: '<style>body{background:#101112;color:white;font:14px system-ui}nav{position:fixed;top:0;left:0;right:0;height:55px;background:#18191b}#rank{position:fixed;top:72px;right:280px;width:284px;height:68px;border:1px solid #444;border-radius:12px;padding:8px;box-sizing:border-box}#enhancer{position:fixed;top:68px;left:64px;width:50px;height:300px;background:#7160ed}</style><nav>Esplay</nav><button id="enhancer">Enhancer</button><section id="rank"><span>Nuvarande rank</span><div>Elite 2</div></section><h1 style="margin-top:180px;text-align:center">Välkommen till Esplay</h1>',
+    }),
+  );
+  await page.goto("https://esplay.com/");
+  await page.evaluate(() => {
+    const w = window as any;
+    w.calls = [];
+    w.saved = {};
+    w.chrome = {
+      runtime: {
+        onMessage: { addListener: () => {} },
+        sendMessage: (m: any, cb: any) => {
+          w.calls.push(m);
+          cb({ ok: false });
+        },
+      },
+      storage: {
+        local: {
+          get: async () => w.saved,
+          set: async (v: any) => Object.assign(w.saved, v),
+        },
+        onChanged: { addListener: () => {} },
+      },
+    };
+  });
+  await page.addScriptTag({
+    content: await readFile("extension/dist/content.js", "utf8"),
+  });
+  const launcher = page.getByRole("button", {
+    name: "Esplay Scout",
+    exact: true,
+  });
+  await expect(launcher).toHaveText("Scout");
+  const a = await launcher.boundingBox(),
+    b = await page.locator("#rank").boundingBox();
+  expect(a!.x + a!.width).toBeLessThan(b!.x);
+  expect(Math.abs(a!.y + a!.height / 2 - b!.y - b!.height / 2)).toBeLessThan(2);
+  await launcher.click();
+  const panel = page.getByRole("dialog");
+  await panel.locator('[name="size"]').selectOption("13");
+  expect(
+    await page.evaluate(() => (window as any).saved.esplayScoutSettings.size),
+  ).toBe("13");
+  await page.getByRole("button", { name: "Stäng inställningar" }).click();
+  await page.evaluate(() => document.querySelector("#rank")!.remove());
+  await expect(launcher).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await launcher.click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => (window as any).calls)).toEqual([]);
+  await expect(page.locator("#esplay-scout-root")).toHaveCount(1);
 });

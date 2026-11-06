@@ -27,4 +27,4 @@ Råa normaliserade rundor, positioner och händelser sparas. Deriverade observat
 
 ## Deltagande i första duellen
 
-Rundans första kill efter frysslut väljs. Spelaren deltar om denne är skytt eller offer. Endast rundor med registrerad kill och ett levande positionsprov nära frysslut ingår. Det är ett observerat deltagande, inte ett mått på aggression, initiativ eller kontroll. Sammanfattningen kräver samma miniminivåer som andra mått.
+Rundans första kill efter frysslut mellan verifierat motsatta CT/T-sidor väljs. Självmord och friendly fire räknas inte. Spelaren deltar om denne är skytt eller offer. Endast rundor med registrerad kill och ett levande positionsprov nära frysslut ingår. Det är ett observerat deltagande, inte ett mått på aggression, initiativ eller kontroll. Sammanfattningen kräver samma miniminivåer som andra mått.

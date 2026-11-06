@@ -2070,8 +2070,8 @@
       "Gather"
     ],
     "verified_at": "2026-11-06",
-    "radar_status": "ready",
-    "asset_blocker": null,
+    "radar_status": "partial",
+    "asset_blocker": "Kalibrerad bild för nedre plan saknas.",
     "layers": [
       {
         "id": "upper",
@@ -2115,7 +2115,12 @@
   "de_vertigo": {
     "name": "Vertigo",
     "image": null,
-    "calibration": null,
+    "calibration": {
+      "posX": -3168,
+      "posY": 1762,
+      "scale": 4,
+      "radarSize": 1024
+    },
     "callouts": [],
     "source": null,
     "license": null,
@@ -2129,7 +2134,7 @@
     ],
     "verified_at": "2026-11-06",
     "radar_status": "blocked",
-    "asset_blocker": "Kalibrerad radar med verifierad användningsrätt saknas.",
+    "asset_blocker": "Radarbild med verifierad användningsrätt saknas.",
     "layers": [
       {
         "id": "upper",
@@ -2143,12 +2148,18 @@
         "max_z": 11700,
         "image": null
       }
-    ]
+    ],
+    "calibration_source": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_vertigo.txt"
   },
   "de_overpass": {
     "name": "Overpass",
     "image": null,
-    "calibration": null,
+    "calibration": {
+      "posX": -4831,
+      "posY": 1781,
+      "scale": 5.2,
+      "radarSize": 1024
+    },
     "callouts": [],
     "source": null,
     "license": null,
@@ -2162,12 +2173,18 @@
     ],
     "verified_at": "2026-11-06",
     "radar_status": "blocked",
-    "asset_blocker": "Kalibrerad radar med verifierad användningsrätt saknas."
+    "asset_blocker": "Radarbild med verifierad användningsrätt saknas.",
+    "calibration_source": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_overpass.txt"
   },
   "de_train": {
     "name": "Train",
     "image": null,
-    "calibration": null,
+    "calibration": {
+      "posX": -2308,
+      "posY": 2078,
+      "scale": 4.082077,
+      "radarSize": 1024
+    },
     "callouts": [],
     "source": null,
     "license": null,
@@ -2180,7 +2197,22 @@
     ],
     "verified_at": "2026-11-06",
     "radar_status": "blocked",
-    "asset_blocker": "Kalibrerad radar med verifierad användningsrätt saknas."
+    "asset_blocker": "Radarbild med verifierad användningsrätt saknas.",
+    "calibration_source": "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/radar_info/de_train.txt",
+    "layers": [
+      {
+        "id": "upper",
+        "name": "Övre plan",
+        "min_z": -50,
+        "image": null
+      },
+      {
+        "id": "lower",
+        "name": "Nedre plan",
+        "max_z": -50,
+        "image": null
+      }
+    ]
   },
   "workshop:3161693626": {
     "name": "de_rats 1337",

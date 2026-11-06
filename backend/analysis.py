@@ -19,13 +19,20 @@ def observations(match):
                 location=landmark(match.map,p.x,p.y,p.z,match.coordinate_space)
                 label=location['label'] if location else None
                 result.append({'player_id':player.id,'round':r.number,'side':p.side,'metric':f'position_{seconds}s','value':label,'x':p.x,'y':p.y,'z':p.z,'coordinate_space':match.coordinate_space,'location':location,'t':p.t,'date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
-        kills=sorted([e for e in r.events if e.type=='kill' and e.t>=r.freeze_end and e.player_id and e.target_id],key=lambda e:e.t)
+        starters={}
+        for p in r.positions:
+            if p.alive and abs(p.t-r.freeze_end)<=1000 and (p.player_id not in starters or abs(p.t-r.freeze_end)<abs(starters[p.player_id].t-r.freeze_end)):
+                starters[p.player_id]=p
+        def opposing(e):
+            attacker=starters.get(e.player_id);victim=starters.get(e.target_id)
+            return attacker and victim and {attacker.side,victim.side}=={'ct','t'} and e.player_id!=e.target_id
+        kills=sorted([e for e in r.events if e.type=='kill' and e.t>=r.freeze_end and opposing(e)],key=lambda e:e.t)
         if kills:
             first=kills[0]
             for player in match.players:
-                start=[p for p in r.positions if p.player_id==player.id and p.alive and abs(p.t-r.freeze_end)<=1000]
+                start=starters.get(player.id)
                 if not start: continue
-                side=min(start,key=lambda p:abs(p.t-r.freeze_end)).side
+                side=start.side
                 result.append({'player_id':player.id,'round':r.number,'side':side,'metric':'opening_duel','value':'Deltar' if player.id in (first.player_id,first.target_id) else 'Deltar inte','date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
     return result
 

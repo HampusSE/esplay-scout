@@ -55,7 +55,7 @@ Tillägget använder behörig metadata för den match som är öppen och kan pla
 
 Esplay-ID och Steam-ID är olika. I spelarprofilens **Koppla verifierat Esplay-ID** kan du spara en koppling efter att du själv kontrollerat profilens Steam-länk. Namnlikhet används aldrig för att skapa kopplingen. Popupen låter dig välja CT/T och uppdatera scoutingen.
 
-Behörigheter: `activeTab`, innehållsskript på Esplays matchsidor och läsåtkomst till den lokala backendservern. Service workern vidarebefordrar aldrig Esplay-cookies eller autentiseringshuvuden. Tillägget har verifierats mot riktig DOM-inspektion och en syntetisk lobbyfixture med simulerade Chrome-API:er. Ett installerat tillägg i en kommande livelobby återstår att testa.
+Behörigheter: `activeTab`, innehållsskript på Esplays matchsidor och läsåtkomst till den lokala backendservern. Service workern vidarebefordrar aldrig Esplay-cookies eller autentiseringshuvuden. Ett faktiskt installerat tillägg har verifierats på en riktig offentlig slutförd matchsida i en isolerad Brave-testprofil: alla tio scoreboardrader fick en scoutingrad. Omrendering och kartbyte har också testats i en syntetisk fixture. En kommande livelobby genom hela kartvalet återstår att testa.
 
 ## Analys och begränsningar
 

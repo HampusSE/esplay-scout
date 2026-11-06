@@ -1,8 +1,15 @@
 """Shared, attributed radar calibration and bounded landmark matching."""
-import json, math
+import json, math, re
 from pathlib import Path
 
 MAPS=json.loads(Path(__file__).with_name('map-data.json').read_text(encoding='utf-8'))
+
+def resolve_map_key(name):
+    if name in MAPS: return name
+    workshop=re.search(r'(?:^|/)workshop/(\d+)(?:/|$)',name)
+    if workshop:
+        return next((key for key,m in MAPS.items() if str(m.get('workshop_id'))==workshop[1]),None)
+    return next((key for key,m in MAPS.items() if m.get('internal_name')==name),None)
 
 def in_polygon(x,y,polygon):
     inside=False

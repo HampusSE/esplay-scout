@@ -34,3 +34,9 @@ def test_compact_summary_requires_verified_identity_and_samples(client):
     assert client.get('/api/identities/resolve?esplay_id=123').json()['player_id']==link['player_id']
     mid=client.get('/api/matches').json()[0]['id'];client.delete('/api/matches/'+str(mid))
     assert client.get('/api/scouting?player_id=esplay:123').json()['status']=='missing'
+
+def test_friendly_fire_is_not_an_opening_duel():
+    data=fixture();data['players'].append({'id':'friend','name':'Syntetisk lagkamrat'})
+    r=data['rounds'][0];r['positions'] += [{'player_id':'test-player','t':1000,'x':.2,'y':.4,'side':'ct'},{'player_id':'friend','t':1000,'x':.3,'y':.4,'side':'ct'}]
+    r['events']=[{'type':'kill','t':5000,'player_id':'test-player','target_id':'friend'}]
+    assert not [o for o in observations(Match.model_validate(data)) if o['metric']=='opening_duel']

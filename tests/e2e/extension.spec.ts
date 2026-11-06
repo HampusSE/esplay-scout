@@ -19,7 +19,7 @@ test('tilläggets dashboardknapp med simulerat Chrome-API',async({page})=>{
 
 test('inline scouting med stabilt metadata-ID och dynamisk omrendering',async({page})=>{
  const url='https://esplay.com/m/synthetic-lobby-test';
- const body='<main><h1>Syntetisk lobbyfixture</h1><div id="row"><div class="truncate"><div class="flex min-w-0"><a class="truncate" href="/u/VerifiedPlayer">VerifiedPlayer</a></div></div></div></main>';
+ const body='<main><h1>Syntetisk lobbyfixture</h1><div id="row" class="truncate pl-1 py-1"><div class="truncate"><div class="flex min-w-0"><a class="truncate" href="/u/VerifiedPlayer">VerifiedPlayer</a></div></div></div></main>';
  let mapId:number|null=5;
  await page.route(url,route=>route.fulfill({contentType:'text/html',body}));
  await page.route('https://esplay.com/api/match/get?id=synthetic-lobby-test',route=>route.fulfill({json:{map_id:mapId,users:[{id:123,username:'VerifiedPlayer',team:1}]}}));

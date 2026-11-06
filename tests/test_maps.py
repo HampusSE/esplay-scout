@@ -60,3 +60,10 @@ def test_official_esplay_pool_snapshot():
     assert len([m for m in MAPS.values() if 'Matchmaking' in m['pools']])==9
     assert {m['esplay_id'] for m in MAPS.values()}=={m['id'] for m in pool['maps']}
     assert all(not m['flags']&1 for m in pool['maps'])
+
+def test_workshop_id_is_resolved_without_guessing_names():
+    from backend.maps import resolve_map_key
+    assert resolve_map_key('workshop/3329387648/arbitrary_filename')=='workshop:3329387648'
+    assert resolve_map_key('de_mirage')=='de_mirage'
+    assert resolve_map_key('de_unknown') is None
+    assert resolve_map_key('de_cbble') is None

@@ -11,7 +11,7 @@ from .schema import Match, Strict
 from pydantic import Field
 from .analysis import observations, aggregate
 from .parsers import parse_demo, DEMO_PARSER_VERSION
-from .maps import MAPS
+from .maps import MAPS, resolve_map_key
 
 def create_app(db_url=None):
     app=FastAPI(title='Esplay Scout',version='0.1.0')
@@ -36,6 +36,7 @@ def create_app(db_url=None):
         return {'id':row.id,'source':row.source,'source_id':row.source_id,'map':row.map,'completeness':row.completeness,'imported_at':row.imported_at,'rounds':len(row.payload['rounds']),'players':len(row.payload['players']),'limitations':row.payload.get('limitations',[])}
 
     def save(match):
+        match.map=resolve_map_key(match.map) or match.map
         payload=match.model_dump(mode='json'); now=datetime.now(timezone.utc).isoformat()
         with sessions.begin() as db:
             existing=db.scalar(select(MatchRow).where(MatchRow.source==match.source,MatchRow.source_id==match.source_id))
@@ -70,7 +71,7 @@ def create_app(db_url=None):
 
     @app.get('/api/map-coverage')
     def map_coverage():
-        return {'verified_at':'2026-11-06','source':'https://esplay.com/api/globals/maps/get','total':len(MAPS),'ready':sum(bool(m.get('image')) for m in MAPS.values()),'blocked':[{'name':m['name'],'reason':m.get('asset_blocker')} for m in MAPS.values() if not m.get('image')]}
+        return {'verified_at':'2026-11-06','source':'https://esplay.com/api/globals/maps/get','total':len(MAPS),'ready':sum(m.get('radar_status')=='ready' for m in MAPS.values()),'partial':sum(m.get('radar_status')=='partial' for m in MAPS.values()),'calibrated':sum(bool(m.get('calibration')) for m in MAPS.values()),'blocked':[{'name':m['name'],'reason':m.get('asset_blocker')} for m in MAPS.values() if not m.get('image')]}
 
     class IdentityLink(Strict):
         esplay_id:str=Field(pattern=r'^\d{1,12}$')
@@ -104,7 +105,13 @@ def create_app(db_url=None):
             count=db.scalar(select(func.count()).select_from(ParticipantRow).where(ParticipantRow.player_id==player_id))
         if not map: return {'status':'waiting','text':f'{count} analyserade matcher · inväntar kartval'}
         result=profile(player_id,map,side)
-        return {'status':result['status'],'text':' · '.join(result['summary'][:2]) if result['summary'] else ('Otillräcklig data' if result['metrics'] else 'Ingen scoutingdata'),'name':player.name,'map':map,'side':side,'matches':count}
+        parts=[]
+        positions=[m for m in result['metrics'] if m['sufficient'] and m['value'] and m['metric'].startswith('position_')]
+        position=next((m for m in positions if m['metric']=='position_20s'),positions[0] if positions else None)
+        if position: parts.append(f"{position['value']} vid {position['metric'].removeprefix('position_').removesuffix('s')} s")
+        duel=next((m for m in result['metrics'] if m['metric']=='opening_duel' and m['sufficient']),None)
+        if duel: parts.append(f"Första duellen {round(duel['numerator']/duel['denominator']*100)} %")
+        return {'status':result['status'],'text':' · '.join(parts) if parts else ('Otillräcklig data' if result['metrics'] else 'Ingen scoutingdata'),'name':player.name,'map':map,'side':side,'matches':count}
 
     @app.post('/api/analysis/rebuild')
     def rebuild():
@@ -113,6 +120,9 @@ def create_app(db_url=None):
             matches=db.scalars(select(MatchRow)).all()
             for row in matches:
                 match=Match.model_validate(row.payload)
+                canonical=resolve_map_key(match.map)
+                if canonical and canonical!=match.map:
+                    match.map=canonical;row.map=canonical;row.payload=match.model_dump(mode='json')
                 db.add_all(ObservationRow(match_id=row.id,player_id=o['player_id'],data=o) for o in observations(match))
             return {'status':'rebuilt','matches':len(matches)}
 

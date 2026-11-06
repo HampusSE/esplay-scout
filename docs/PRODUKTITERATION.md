@@ -31,7 +31,7 @@ Världskoordinater och interna positionsetiketter visas inte i rapporttexter, de
 
 Rapportens första del visar endast återkommande slutsatser som klarar konfigurerade miniminivåer, standard 10 mätbara rundor i 3 olika matcher. Annars står ”Otillräcklig data”. Observationer och nämnare går att granska separat. En plats utan säkert namn utelämnas, medan dess position kan visas på radarn.
 
-Nytt mätbart beteende: deltagande i första duellen. Den första registrerade kill-händelsen efter frysslut väljs. Spelaren deltar om denne är skytt eller offer. Nämnaren innehåller bara rundor med en sådan händelse och ett levande positionsprov inom en sekund från frysslut. Detta är ingen mätning av vem som initierade kontakten, midkontroll eller aggression. Re-peek och andra ej verifierade mätningar genererar inga etiketter.
+Nytt mätbart beteende: deltagande i första duellen. Den första registrerade kill-händelsen efter frysslut mellan verifierat motsatta CT/T-sidor väljs. Självmord och friendly fire räknas inte. Spelaren deltar om denne är skytt eller offer. Nämnaren innehåller bara rundor med en sådan händelse och ett levande positionsprov inom en sekund från frysslut. Detta är ingen mätning av vem som initierade kontakten, midkontroll eller aggression. Re-peek och andra ej verifierade mätningar genererar inga etiketter.
 
 ## Tillägg och stabil identitet
 
@@ -43,7 +43,11 @@ Service workern kan endast läsa ett fast lokalt API. Den vidarebefordrar inga E
 
 ### Verifieringsgräns för tillägget
 
-Den riktiga DOM-strukturen och metadata-ID:n är inspekterade, men ett installerat tillägg har inte körts i en levande kommande matchlobby. Integrationen har testats i en uttryckligen syntetisk lobbyfixture med samma observerade struktur och simulerade Chrome-API:er, inklusive dynamisk omrendering och kartbyte. Detta måste kompletteras med ett riktigt installations- och livelobbytest innan integrationen kallas produktionsklar.
+Ett faktiskt installerat MV3-tillägg har nu testats i Brave, i en separat tom testprofil utan användarens cookies eller inloggning. På den riktiga offentliga slutförda matchsidan visades scouting under samtliga tio scoreboardnamn och den lokala databasen nåddes. Testet identifierade också att en bredare selector kunde träffa MVP-kort; selektorn begränsades därefter till de observerade scoreboardbehållarna.
+
+Dynamisk omrendering, vänteläge och kartbyte har dessutom testats i en uttryckligen syntetisk lobbyfixture med simulerade Chrome-API:er. En riktig kommande matchlobby genom hela veto- och startförloppet återstår att verifiera. Det installerade testet på en slutförd match ska inte beskrivas som ett sådant livelobbytest.
+
+Reproducerbart script: `scripts/verify-installed-extension.mjs`, med `SCOUT_BROWSER_EXECUTABLE` och `SCOUT_ESPLAY_TEST_URL`. Scriptet använder en isolerad profil och stänger den efter testet; det läser inte användarens browserprofil.
 
 ## Designsystem
 

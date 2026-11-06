@@ -18,7 +18,7 @@ async function refresh(force=false){if(running)return;const match=inspect().matc
  const meta=metadata!;const map=Object.entries(maps).find(([,m])=>m.esplay_id===meta.map_id)?.[0];
  // Actual observed Esplay scoreboard selector. A profile slug only locates the row;
  // the database lookup always uses the stable ID in that match's authorized metadata.
- const anchors=Array.from(document.querySelectorAll<HTMLAnchorElement>('a.truncate[href^="/u/"]')).filter(a=>visible(a)&&a.textContent?.trim()).filter(a=>!a.classList.contains('pointer-events-auto'));
+ const anchors=Array.from(document.querySelectorAll<HTMLAnchorElement>('a.truncate[href^="/u/"]')).filter(a=>visible(a)&&a.textContent?.trim()).filter(a=>!!a.closest('div.truncate.pl-1.py-1'));
  await Promise.all(anchors.slice(0,20).map(async anchor=>{const slug=decodeURIComponent(new URL(anchor.href).pathname.slice(3));const user=meta.users.find(u=>u.username===slug);if(!user||!Number.isSafeInteger(user.id))return;try{const data=await getScout('esplay:'+user.id,map);if(anchor.isConnected&&currentPath===location.pathname&&side===requestedSide&&decodeURIComponent(new URL(anchor.href).pathname.slice(3))===user.username)place(anchor,data,map);}catch{if(side===requestedSide)place(anchor,{status:'offline',text:'Scoutingdatabasen är offline'},map);}}));
  }catch{/* A blocked metadata endpoint must never trigger guessed identities or map selection. */}finally{running=false;if(side!==requestedSide)void refresh(true);}}
 chrome.runtime.onMessage.addListener((message,_sender,reply)=>{if(message?.type==='inspect')reply(inspect());if(message?.type==='refresh'){side=message.side==='t'?'t':'ct';void refresh(true);reply({ok:true});}});

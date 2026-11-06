@@ -4,9 +4,13 @@ Lokal scouting för CS2 med spårbara positionsobservationer. Projektet använde
 
 ## Status
 
-Fungerande lokal analyskedja för CS2-demofiler. Verkligt testunderlag kommer från demoparser-projektets offentliga `src/parser/test_demo.dem`, inte från Esplay. Inga påhittade spelarprofiler fylls i automatiskt.
+Lokal demoimport, SQLite-lagring, positionsanalys och deltagande i första duellen fungerar. Verklig Esplay-demo har importerats och räknats om lokalt. Ingen användares matchdata ingår i repot.
 
-Esplays offentliga replayklient har undersökts. En experimentell lokal decoder finns, men ett behörigt förstahandsprov har **inte** exporterats och jämförts mot 2D-replayen. Automatisk Esplay-import är därför avstängd. Att en användare kan spela upp en replay innebär inte att återanvändning eller massinsamling har godkänts.
+Version 0.2 har ett gemensamt designsystem för webbapp och tillägg, säkrare positionsnamn och inline-scouting för verifierad testlobby. Rapporter med otillräckligt underlag drar inga långsiktiga slutsatser. Osäkra positionsnamn och råa koordinater visas inte.
+
+Esplays aktuella metadata visar 51 aktiva kartposter, inklusive alternativa pooler. Alla finns i registret, men bara sju har licensierad och kalibrerad radar i projektet. **44 kartors bilder/kalibrering samt Nukes nedre bild återstår. Fullständigt kartstöd är inte färdigt.** Se [produktstatus och exakta blockerare](docs/PRODUKTITERATION.md).
+
+Den separata adaptern för Esplays 2D-replayformat är fortfarande experimentell. Automatisk replayinsamling är avstängd.
 
 ## Installation på Windows
 
@@ -47,18 +51,20 @@ Normaliserat JSON-format och Esplay-begränsningar beskrivs i [docs/IMPORT.md](d
 4. Välj projektets `extension/dist`.
 5. Öppna en Esplay-match eller lobby och klicka på tillägget.
 
-Tillägget känner igen sidans URL, läser synliga Steam-profillänkar efter ditt klick och kan visa antal tidigare importerade matcher. Det öppnar lokal lobbyscouting eller filimport. Välj själv de fem motståndarna; tillägget kan ännu inte säkert avgöra lag eller tolka Esplays interna spelaridentifierare. Om bara namn visas behöver du ange identifierarna manuellt.
+Tillägget använder behörig metadata för den match som är öppen och kan placera en diskret scoutingrad under spelarnamnen. MutationObserver hanterar omrendering utan dubbletter. Före kartval väntar det; saknas verifierad ID-koppling eller eget underlag visas ”Ingen scoutingdata”.
 
-Behörigheter: `activeTab`, `scripting`, innehållsskript endast på stödda Esplay-sidor och läsåtkomst till lokal backend på `127.0.0.1:8000`. Ingen insamling av cookies, autentiseringshuvuden, spelminne eller annan webbhistorik.
+Esplay-ID och Steam-ID är olika. I spelarprofilens **Koppla verifierat Esplay-ID** kan du spara en koppling efter att du själv kontrollerat profilens Steam-länk. Namnlikhet används aldrig för att skapa kopplingen. Popupen låter dig välja CT/T och uppdatera scoutingen.
+
+Behörigheter: `activeTab`, innehållsskript på Esplays matchsidor och läsåtkomst till den lokala backendservern. Service workern vidarebefordrar aldrig Esplay-cookies eller autentiseringshuvuden. Tillägget har verifierats mot riktig DOM-inspektion och en syntetisk lobbyfixture med simulerade Chrome-API:er. Ett installerat tillägg i en kommande livelobby återstår att testa.
 
 ## Analys och begränsningar
 
 - Position efter 10, 20 och 30 sekunder mäts med högst en sekunds tidsavvikelse. Döda spelare ingår inte.
-- Mirage får namngivna närområden genom kalibrerade callout-referenser. Matchningen är ungefärlig och märks med ”Nära”. Punkter utan nära referens behåller koordinatcell under ”Okänt område”. Demots nav-områdesnamn används inte som positionsbevis.
-- Varje resultat visar täljare, nämnare, matchantal, tillgängligt datumintervall och källrundor.
+- Manuella regioner kan ge ett direkt namn på Mirage. Annars används ”Nära” eller ”Mellan” inom begränsade avstånd. Utan säker matchning utelämnas namnet. Inga interna positionsetiketter visas.
+- Varje resultat har täljare, nämnare, matchantal, tillgängligt datumintervall och källrundor i en expanderbar detaljvy. Sammanfattningen visar endast slutsatser som klarar miniminivåerna.
 - Standardtröskel är 10 mätbara rundor i minst 3 matcher per mått, karta och sida. Ett litet prov är en observation, inte ett långsiktigt beteende.
 - Okänt matchdatum markeras och ger ingen aktualitetsviktning. Importtid används aldrig som matchdatum.
-- Aggression, re-peek, lineupidentifiering och taktiska motdrag är ännu inte implementerade. De visas som saknat stöd.
+- Första duellen mäts från rundans första kill-händelse och levande startpositioner. Det är inte ett mått på aggression eller midkontroll. Re-peek och taktiska motdrag är ännu inte tillförlitligt mätbara.
 - Rörelsevyn använder lokala, kalibrerade kartbilder för Mirage, Dust II, Inferno, Ancient, Anubis, Nuke och Cache. Nuke visar endast övre plan. Kartbilderna är förenklade illustrationer och kan släpa efter speluppdateringar. Se [docs/KARTOR.md](docs/KARTOR.md).
 - Demoparsern tar cirka två positionsprov per sekund. Warmup filtreras bort; rundor och frysslut härleds från demots observerade tillstånd. Liveformatändringar kan kräva parseruppdatering.
 
@@ -92,7 +98,7 @@ SQLite är standard. SQLAlchemy-modellerna kan användas med PostgreSQL genom da
 
 ## Före automatisk lobbyscouting
 
-Behörig Esplay-förstarunda behöver exporteras utan hemligheter och valideras. Därefter krävs verifierad rätt till återanvändning, exakt koppling mellan Esplay- och Steam-ID, lagidentifiering, utökad callout-kalibrering och större aktuella matchprov. Automatisk hämtning av matchhistorik och premiumrundor ingår inte.
+Ett riktigt installationstest av tillägget i en kommande matchlobby, fler verifierade identitetskopplingar, större matchprov samt bilder och kalibrering för blockerade kartor behövs. Re-peek och avancerad aggression kräver bättre geometriskt underlag. Separat 2D-replayimport kräver fortfarande ett behörigt prov och verifierad återanvändning. Automatisk hämtning av matchhistorik och premiumrundor ingår inte.
 
 ## Källor och licens
 

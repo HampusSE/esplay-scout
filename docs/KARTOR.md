@@ -1,38 +1,23 @@
-# Kartor, callouts och källor
+# Kartor och positionsnamn
 
-## Radarbilder
+Aktuellt register och verifierade pooler beskrivs i [PRODUKTITERATION.md](PRODUKTITERATION.md). Registret har 51 aktiva Esplay-poster, nio i matchmakingpoolen. Sex kartor har tillgänglig huvudbild, Nuke har endast övre bild och 44 kartor har ännu ingen verifierad radarbild i projektet. Kalibrering finns för tio kartor, men en transform ersätter inte en saknad bild.
 
-Sju lokala SVG-kartor från **setpos.gg / setposgg**, [cs2-minimaps](https://github.com/setposgg/cs2-minimaps), licens [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): Mirage, Dust II, Inferno, Ancient, Anubis, Nuke och Cache. SVG-bilderna är oförändrade; Scout lägger separata positioner, spår och text ovanpå dem. Upphovsperson och källänk visas i gränssnittet. Bilderna är förenklade illustrationer, inte Valves originaltexturer, och kan släpa efter kartuppdateringar.
+## Licensierade illustrationer
 
-Kalibreringen från källans `maps.json` sparas i `backend/map-data.json`. För världspunkter används:
+Mirage, Dust II, Inferno, Ancient, Anubis, Nuke och Cache använder oförändrade SVG-filer från **setpos.gg / setposgg**, [cs2-minimaps](https://github.com/setposgg/cs2-minimaps), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution och länk finns i kartans expanderbara källinformation. Illustrationerna kan släpa efter speluppdateringar.
 
-```text
-radar_x = (world_x - posX) / scale
-radar_y = (posY - world_y) / scale
-```
+Mirages referenspunkter är bearbetade från **CSbePRO**, [Mirage map data](https://csbepro.com/counter-strike-2/mirage/), CC BY 4.0. Urval, namnförkortningar, radier och konservativa interiörpolygoner är Scouts bearbetningar. Det är inte Valves exakta platsvolymer. Andra kartor får inga påhittade namn.
 
-Hela bilden och samma fasta koordinatrymd används. Ingen beskärning eller anpassning till rundans yttersta positioner görs. Radarkoordinater från normaliserade importer multipliceras i stället med bildens radarSize. Positioner utanför bilden döljs.
+## Koordinater och våningsplan
 
-Nuke-källan har endast övre plan. Positioner under Z = -495 visas därför inte på övre radarn. Mirage har överlappande höjder; en närhetsmatchning kan inte skilja dem säkert.
+`radar_x = (world_x - posX) / scale`, `radar_y = (posY - world_y) / scale`. Hela bilden används utan rundberoende skalning. Redan normaliserade radarpositioner multipliceras med radarSize.
 
-## Namngivna närområden på Mirage
+Nukes gräns är -495 Z, Vertigos 11700 Z och Trains -50 Z. Gränser och ytterligare kalibrering är kontrollerade mot översiktsmetadata från [MurkyYT/cs2-map-icons](https://github.com/MurkyYT/cs2-map-icons/tree/main/data/radar_info). Övre och nedre punktmängder hålls isär; en nedre punkt läggs inte på övre bild som ersättning. Om vald våningsbild saknas visas en tydlig bildbegränsning. Bildlicens och kalibrering är separata registerfält.
 
-Referenspunkterna är ett bearbetat urval ur **CSbePRO**, [Mirage map data](https://csbepro.com/counter-strike-2/mirage/) och dess [JSON-fil](https://csbepro.com/wp-content/uploads/data/cs2-mirage-data.json), CC BY 4.0. Källan beskriver CS2 build 1.41.8.8. Scout använder bland annat dokumenterade spawncentrum, plantreferenser och den uttryckliga ståpunkten vid Window; inte felplacerade entity-origins för dessa punkter.
+## Utökning
 
-Scouts bearbetning: kortare namn, urval av referenser och egna begränsade radier. Radierna är approximativa produktval och kommer inte från Valves exakta områdesgeometri. Punkter märkta med exempelvis ”Nära Connector” betyder:
+Varje post innehåller visningsnamn, verifierat Esplay-ID, pooler, workshop-ID där det finns, faktiskt internt namn när det är känt, bild, kalibrering, våningsplan, regioner, referenspunkter och tillgänglighetsstatus. Ny metadata kan läggas till i registret utan att ändra analysmotorn.
 
-1. Punkten ligger inom den referensens begränsade radie i radarkoordinater.
-2. Ingen annan täckt referens ligger närmare.
-3. Om två referenser är nästan lika nära (mindre än 5 radarpx skillnad) lämnas punkten okänd.
+För poster som saknar underlag lämnas uppgiften tom. Workshopkartor kopplas inte till en standardkarta genom namnlikhet. För att låsa upp en blockerad post behövs en tillåten kartbild, rätt världskalibrering och dess faktiska kartbeteckning. För nya callouts behövs tillförlitlig geometri eller tydliga referenser med höjdvillkor.
 
-Metoden kan inte ta hänsyn till väggar, siktlinjer eller överlappande våningar och ska inte tolkas som exakt tillhörighet till en taktisk zon. Andra kartor har i nuläget kalibrerad bild men inga callout-referenser. Scout hittar aldrig på ett namn för en punkt utan täckning: koordinatcellen visas som ”Okänt område”.
-
-Exakta polygoner med höjdintervall och fler kartors callouts är nästa precisionssteg. Referenspunkterna och deras radier är separerade från analyskoden för att kunna uppdateras.
-
-## Befintliga matcher
-
-`POST /api/analysis/rebuild` räknar om observationerna från sparade positioner med det aktuella kartregistret. Ingen ny nedladdning eller demoimport behövs. Förändrade namngrupper kan ändra täljaren för det vanligaste närområdet; nämnaren är fortfarande samma antal mätbara rundor.
-
-## Testning
-
-Tester kontrollerar värld-till-radar, Y-riktning, Window och CT Spawn, radarkoordinater, okända kartor, avlägsna punkter och lokala bildfiler. Webbläsartester kontrollerar laddning av samtliga sju SVG-bilder, namnväxling, kartbyte och riktiga spelarpositioner på radarn. Den importerade användarmatchen har räknats om lokalt; privat matchdata ingår inte i repot.
+`POST /api/analysis/rebuild` räknar om befintliga matchers observationer utan ny nedladdning. Resultat kan ändras när regioner förbättras; källpositionerna behålls.

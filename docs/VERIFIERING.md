@@ -1,3 +1,7 @@
+# Aktuell verifiering
+
+För den aktuella produktiterationen och återstående kart-/lobbybegränsningar, se [PRODUKTITERATION.md](PRODUKTITERATION.md). Protokollet nedan beskriver även tidigare milstolpar; äldre kartbegränsningar ska inte läsas som aktuell UI-funktion.
+
 # Verifieringsprotokoll
 
 ## Verkligt underlag

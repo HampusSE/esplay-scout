@@ -1,3 +1,12 @@
+// Steam IDs must remain strings: their integer values exceed JavaScript's safe range.
+export function steamIdentity(input: string): string {
+  const value = input.trim();
+  const id = value.match(/^https:\/\/steamcommunity\.com\/profiles\/(\d{17})\/?$/i)?.[1] ?? value;
+  if (!/^\d{17}$/.test(id)) return "";
+  const account = BigInt(id) - 76561197960265728n;
+  return account > 0n && account <= 4294967295n ? id : "";
+}
+
 export const defaults = {
   enabled: true,
   automatic: true,
@@ -21,7 +30,8 @@ export const defaults = {
   insufficient: true,
   side: "ct",
   ownTeam: "unknown",
-  selfId: "",
+  selfId: "", // Legacy internal ID, retained only until a Steam identity is selected.
+  selfSteamId: "",
   ownTeamMatch: "",
 };
 export type Settings = typeof defaults;
@@ -45,5 +55,6 @@ export function normalize(value: Partial<Settings> = {}): Settings {
     if (!allowed.includes((result as any)[key]))
       (result as any)[key] = (defaults as any)[key];
   if (result.selfId && !/^\d{1,12}$/.test(result.selfId)) result.selfId = "";
+  result.selfSteamId = steamIdentity(result.selfSteamId);
   return result;
 }

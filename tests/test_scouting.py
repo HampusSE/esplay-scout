@@ -55,3 +55,18 @@ def test_damage_and_routes_remain_observations_not_aggression(monkeypatch):
  assert damage[0]['value']=='Gör skada' and route[0]['value'].count('Syntetiskt område')==3
  assert any(o['metric']=='position_0s' for o in rows)
  assert not any(o['metric'] in ('aggression','re-peek','rotation') for o in rows)
+
+
+def test_batch_identity_survives_display_name_change_and_rejects_conflict(client):
+    data=fixture(); steam='76561198000000001'; data['players'][0].update(id=steam,name='OldName')
+    for position in data['rounds'][0]['positions']:position['player_id']=steam
+    assert client.post('/api/import/json',json=data).status_code==200
+    link={'esplay_id':'123','player_id':steam,'source_url':'https://esplay.com/u/OldName'}
+    assert client.post('/api/identities',json=link).status_code==200
+    data['source_id']='renamed-second-match';data['players'][0]['name']='NewName'
+    assert client.post('/api/import/json',json=data).status_code==200
+    assert client.get('/api/identities/batch?ids=123,456,123').json()=={'identities':{'123':steam}}
+    # Another account cannot inherit statistics by using the old display name.
+    assert client.get('/api/identities/batch?ids=456').json()=={'identities':{}}
+    assert client.get('/api/identities/batch?ids=OldName').status_code==422
+    assert client.get('/api/identities/batch?ids='+','.join(str(i) for i in range(21))).status_code==422

@@ -1,6 +1,6 @@
 import tokens from "../shared/design.css";
 
-import { defaults, normalize, type Settings } from "./settings";
+import { defaults, normalize, steamIdentity, type Settings } from "./settings";
 
 type User = { id: number; username: string; team?: number };
 
@@ -34,6 +34,9 @@ let settings: Settings = { ...defaults },
   generation = 0;
 
 let maps: Record<string, { esplay_id: number; name: string }> = {};
+
+const identities: Record<string, string> = {};
+let identityLookupKey = "", identityLookupAt = 0;
 
 const cache = new Map<string, { at: number; data: Scout }>();
 
@@ -220,7 +223,9 @@ function detail(result: Scout, map: string | undefined) {
 
 function ownTeamFor(meta: Meta) {
   return (
-    meta.users.find((u) => String(u.id) === settings.selfId)?.team ??
+    meta.users.find((u) => settings.selfSteamId
+      ? identities[String(u.id)] === settings.selfSteamId
+      : String(u.id) === settings.selfId)?.team ??
     (settings.ownTeamMatch === inspect().match && settings.ownTeam !== "unknown"
       ? Number(settings.ownTeam)
       : undefined)
@@ -234,7 +239,7 @@ async function updatePipeline(meta: Meta, map: string | undefined) {
   const ownTeam = ownTeamFor(meta);
   if (!ownTeam) {
     pipelineText =
-      "Ange ditt Esplay-ID eller välj ditt lag för att identifiera fem motståndare.";
+      "Koppla ditt SteamID64 i Scout. Saknas en verifierad Esplay-koppling kan du välja ditt lag för denna match.";
     return;
   }
   const opponents = meta.users
@@ -469,17 +474,21 @@ function openSettings() {
   ] as [keyof Settings, string][])
     toggle(key, label);
 
-  const identityLabel = element("label", "Mitt numeriska Esplay-ID");
+  const identityLabel = element("label", "Mitt SteamID64 eller Steam-profillänk");
   const identityInput = element("input");
   identityInput.type = "text";
-  identityInput.name = "selfId";
-  identityInput.inputMode = "numeric";
-  identityInput.value = settings.selfId;
+  identityInput.name = "selfSteamId";
+  identityInput.placeholder = "SteamID64 eller /profiles/…";
+  identityInput.value = settings.selfSteamId;
   identityInput.style.cssText =
     "appearance:auto;width:120px;height:30px;border-radius:6px;";
   identityInput.addEventListener("change", () => {
-    settings = normalize({ ...settings, selfId: identityInput.value.trim() });
-    identityInput.value = settings.selfId;
+    const value = steamIdentity(identityInput.value);
+    identityInput.setCustomValidity(identityInput.value.trim() && !value
+      ? "Ange ett giltigt SteamID64 eller en Steam-länk med /profiles/ och 17 siffror." : "");
+    if (!identityInput.reportValidity()) return;
+    settings = normalize({ ...settings, selfSteamId: value, selfId: "" });
+    identityInput.value = settings.selfSteamId;
     void chrome.storage?.local.set({ esplayScoutSettings: settings });
     schedule(true);
   });
@@ -493,7 +502,7 @@ function openSettings() {
   dialog.append(
     element(
       "p",
-      "Ditt Esplay-ID följer dig mellan matcher och identifierar laget automatiskt. Lag 1/2 är ett reservval för den aktuella matchen.",
+      "SteamID64 följer kontot vid namnbyten. Sparade Esplay–Steam-kopplingar identifierar ditt lag automatiskt. Lag 1/2 är ett reservval för den aktuella matchen.",
     ),
   );
   select("side", "Analysera sida", [
@@ -793,6 +802,35 @@ async function refresh(force = false) {
       const selected = Object.entries(maps).find(
         ([, m]) => m.esplay_id === meta.map_id,
       )?.[0];
+
+      // Identity lookup never delays cached scouting. Legacy IDs migrate when
+      // a verified mapping exists; new links are retried without a page reload.
+      if (settings.selfSteamId || settings.selfId) {
+        const ids = meta.users.filter(u => Number.isSafeInteger(u.id)).slice(0, 20).map(u => String(u.id));
+        const key = ids.join(",");
+        if (ids.length && (key !== identityLookupKey || Date.now() - identityLookupAt > 3000)) {
+          identityLookupKey = key;
+          identityLookupAt = Date.now();
+          void (async () => {
+            try {
+              const result = await send<{ identities: Record<string, string> }>({ type: "identities", ids });
+              if (location.pathname !== path || identityLookupKey !== key || !result.identities || typeof result.identities !== "object") return;
+              const previousTeam = ownTeamFor(meta);
+              for (const id of ids) {
+                const raw = result.identities[id];
+                const steam = typeof raw === "string" ? steamIdentity(raw) : "";
+                if (steam) identities[id] = steam;
+                else delete identities[id];
+              }
+              if (!settings.selfSteamId && settings.selfId && identities[settings.selfId]) {
+                settings = normalize({ ...settings, selfSteamId: identities[settings.selfId], selfId: "" });
+                await chrome.storage?.local.set({ esplayScoutSettings: settings });
+              }
+              if (previousTeam !== ownTeamFor(meta)) schedule();
+            } catch { /* Cached scouting stays available while lookup is offline. */ }
+          })();
+        }
+      }
 
       void updatePipeline(meta, selected);
       const anchors = Array.from(

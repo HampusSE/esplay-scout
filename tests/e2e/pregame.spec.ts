@@ -95,3 +95,37 @@ test("före matchstart visas sparad statistik efter kartval trots kontinuerliga 
     "Window",
   );
 });
+
+
+test("Steam-koppling hittar laget efter namnbyte utan att fördröja scouting", async ({ page }) => {
+  const url = "https://esplay.com/m/synthetic-steam-identity";
+  await page.route(url, r => r.fulfill({ contentType: "text/html", body:
+    '<main><div class="truncate pl-1 py-1"><a class="truncate" href="/u/NewName">NewName</a></div></main>' }));
+  await page.route("https://esplay.com/api/match/get*", r => r.fulfill({ json: {
+    map_id: 5, users: [{ id: 123, username: "NewName", team: 2 },
+      ...[1, 2, 3, 4, 5].map(id => ({ id, username: "Opponent" + id, team: 1 }))] } }));
+  await page.goto(url);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.messages = [];
+    w.chrome = {
+      storage: { local: { get: async () => ({ esplayScoutSettings: {
+        selfSteamId: "76561198000000001", selfId: "1", teammates: true } }), set: async () => {} },
+        onChanged: { addListener: () => {} } },
+      runtime: { lastError: null, onMessage: { addListener: () => {} },
+        sendMessage: (m: any, cb: any) => {
+          w.messages.push(m);
+          if (m.type === "maps") cb({ ok: true, data: { de_mirage: { esplay_id: 5, name: "Mirage" } } });
+          else if (m.type === "identities") setTimeout(() => cb({ ok: true,
+            data: { identities: { "123": "76561198000000001" } } }), 1800);
+          else if (m.type === "pipelinePlan") cb({ ok: true, data: { jobs: [], reason: "Test" } });
+          else cb({ ok: true, data: { status: "ready", text: "Window vid 20 s", tags: ["Window vid 20 s"] } });
+        } }
+    };
+  });
+  await page.addScriptTag({ content: await readFile("extension/dist/content.js", "utf8") });
+  await expect(page.locator(".esplay-scout-inline")).toContainText("Window vid 20 s", { timeout: 1500 });
+  await expect.poll(() => page.evaluate(() => (window as any).messages.filter((m: any) => m.type === "pipelinePlan").length)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as any).messages.find((m: any) => m.type === "pipelinePlan").data.opponents))
+    .toEqual(["esplay:1", "esplay:2", "esplay:3", "esplay:4", "esplay:5"]);
+});

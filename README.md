@@ -112,3 +112,11 @@ Ett riktigt installationstest av tillägget i en kommande matchlobby, fler verif
 - [Esplays användarvillkor](https://esplay.com/terms): kontrollera villkoren innan återanvändning av strukturerad replaydata.
 
 Projektlicens har inte valts av ägaren. Ingen LICENSE-fil har lagts till. Beroenden behåller sina respektive licenser.
+
+### Profilkoppling med SteamID64
+
+I installationsguiden och Scout-inställningarna anger du ditt **SteamID64** eller en länk av formen `https://steamcommunity.com/profiles/76561198…`. Fältet är frivilligt. Anpassade länkar med `/id/` stöds inte. Uppgiften väljer din profil; att skriva ett SteamID64 bevisar inte att du äger kontot och ger inga behörigheter.
+
+SteamID64 förblir en sträng i hela flödet för att undvika avrundning i JavaScript. Analysdata identifieras redan med detta ID. Tillägget slår upp lobbyspelarnas interna Esplay-ID:n i sparade lokala/godkända delade kopplingar för att hitta ditt lag. Namn används aldrig som identitetsbevis. Uppslagningen sker i bakgrunden och blockerar inte scouting som redan finns. Nya kopplingar upptäcks utan omladdning; äldre själv-ID-inställningar migreras när en koppling finns.
+
+Detta skapar inte automatiskt nya verifierade kopplingar från Esplays profilwebbplats. Saknas en sparad koppling behövs fortfarande kontroll av profilens Steam-länk och registrering i dashboarden, eller lagval för den aktuella matchen. Steam-inloggning och godkänd automatisk profilhämtning är separata kommande steg.

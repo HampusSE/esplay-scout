@@ -18,6 +18,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     ![
       "scout",
       "maps",
+      "identities",
       "pipelinePlan",
       "pipelineStatus",
       "pipelineOptions",
@@ -42,6 +43,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (message.map && /^[\w:.-]{1,80}$/.test(message.map))
       query.set("map", message.map);
     path = "/scouting?" + query.toString();
+  }
+  if (message.type === "identities") {
+    if (!Array.isArray(message.ids) || !message.ids.length || message.ids.length > 20 ||
+        message.ids.some((id: unknown) => typeof id !== "string" || !/^\d{1,12}$/.test(id))) {
+      reply({ ok: false });
+      return;
+    }
+    path = "/identities/batch?" + new URLSearchParams({ ids: message.ids.join(",") });
   }
   const controller = new AbortController(),
     group = requests.get(tab) || new Set<AbortController>();

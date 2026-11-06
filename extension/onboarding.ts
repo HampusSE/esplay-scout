@@ -1,4 +1,4 @@
-import { normalize } from "./settings";
+import { normalize, steamIdentity } from "./settings";
 const base = "http://127.0.0.1:8000/api";
 let token: string | undefined;
 const text = (id: string, value: string) => {
@@ -33,7 +33,7 @@ void (async () => {
     "esplayScoutSettings",
     "scoutSharingConsent",
   ]);
-  self.value = normalize(saved.esplayScoutSettings).selfId;
+  self.value = normalize(saved.esplayScoutSettings).selfSteamId;
   share.checked = saved.scoutSharingConsent === true;
   try {
     const s = await local<{ configured: boolean; consent: boolean }>(
@@ -96,16 +96,17 @@ document.getElementById("import")!.addEventListener("click", async () => {
   }
 });
 document.getElementById("finish")!.addEventListener("click", async () => {
-  const value = self.value.trim();
-  if (value && !/^\d{1,12}$/.test(value)) {
-    text("done", "Ange ett numeriskt Esplay-ID eller lämna fältet tomt.");
+  const value = steamIdentity(self.value);
+  if (self.value.trim() && !value) {
+    text("done", "Ange SteamID64 eller en Steam-profillänk med /profiles/ och 17 siffror. Du kan också lämna fältet tomt.");
     return;
   }
   const saved = await chrome.storage.local.get("esplayScoutSettings");
   await chrome.storage.local.set({
     esplayScoutSettings: normalize({
       ...saved.esplayScoutSettings,
-      selfId: value,
+      selfSteamId: value,
+      selfId: "",
     }),
     scoutSharingConsent: share.checked,
     scoutOnboardingComplete: true,

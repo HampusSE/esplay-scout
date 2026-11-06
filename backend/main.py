@@ -212,6 +212,21 @@ def create_app(db_url=None):
             if not current: db.add(IdentityRow(**link.model_dump()))
         return {'status':'linked'}
 
+    @app.get('/api/identities/batch')
+    def resolve_identities(ids:str):
+        # Bounded lookup of verified account links; names never establish identity.
+        import re
+        values=list(dict.fromkeys(ids.split(',')))
+        if len(values)>20 or any(not re.fullmatch(r'\d{1,12}',value) for value in values):
+            raise HTTPException(422,'Ange högst 20 giltiga interna konto-ID:n')
+        with sessions() as db:
+            links={row.esplay_id:row.player_id for row in db.scalars(select(IdentityRow).where(IdentityRow.esplay_id.in_(values)))}
+        for value in values:
+            if value not in links:
+                resolved=shared.identity(value)
+                if resolved:links[value]=resolved
+        return {'identities':links}
+
     @app.get('/api/identities/resolve')
     def resolve_identity(esplay_id:str):
         with sessions() as db:

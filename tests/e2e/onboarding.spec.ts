@@ -34,10 +34,16 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
   await expect(page.locator("#share")).not.toBeChecked();
   await page.locator("#self").fill("123");
   await page.getByRole("button", { name: "Spara och kom igång" }).click();
+  await expect(page.locator("#done")).toContainText("Ange SteamID64");
+  expect(await page.evaluate(() => (window as any).saved.scoutOnboardingComplete)).toBeUndefined();
+  await page.locator("#self").fill("https://steamcommunity.com/profiles/76561198000000001/");
+  await page.getByRole("button", { name: "Spara och kom igång" }).click();
   await expect(page.locator("#done")).toContainText(
     "Inställningarna är sparade",
   );
   expect(consent.accepted).toBe(false);
+  expect(await page.evaluate(() => (window as any).saved.esplayScoutSettings.selfSteamId)).toBe("76561198000000001");
+  expect(await page.evaluate(() => (window as any).saved.esplayScoutSettings.selfId)).toBe("");
   expect(
     await page.evaluate(() => (window as any).saved.scoutOnboardingComplete),
   ).toBe(true);

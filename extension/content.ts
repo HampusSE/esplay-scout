@@ -1,3 +1,5 @@
+import { element } from "./dom";
+import { showSettings } from "./settings-panel";
 import tokens from "../shared/design.css";
 
 import { defaults, normalize, steamIdentity, type Settings } from "./settings";
@@ -155,12 +157,6 @@ async function getScout(id: string, map: string | undefined) {
   return request;
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
-  const e = document.createElement(tag);
-  if (text) e.textContent = text;
-  return e;
-}
-
 function detail(result: Scout, map: string | undefined) {
   if (!root || !settings.details) return;
   root.querySelector("#esplay-scout-detail")?.remove();
@@ -245,19 +241,15 @@ async function updatePipeline(meta: Meta, map: string | undefined) {
     opponents,
     map,
     side: settings.side,
-    target: Number(settings.historyTarget),
-    refresh_old: settings.refreshOld,
-    current_only: settings.historyCurrentOnly,
+    target: 10,
+    refresh_old: true,
+    current_only: true,
   };
-  const key = JSON.stringify([inspect().match, data, settings.concurrency]);
+  const key = JSON.stringify([inspect().match, data]);
   if (key === lastPlanKey && Date.now() - lastPlanAt < 30000) return;
   lastPlanKey = key;
   lastPlanAt = Date.now();
   try {
-    await send({
-      type: "pipelineOptions",
-      data: { concurrency: Number(settings.concurrency) },
-    });
     const result = await send<{
       jobs: { status: string }[];
       unlinked_players?: string[];
@@ -288,9 +280,7 @@ function place(
 ) {
   const row = anchor.closest<HTMLElement>("div.truncate.pl-1.py-1");
   const container =
-    settings.placement === "section"
-      ? row
-      : anchor.parentElement?.parentElement;
+    anchor.parentElement?.parentElement;
   if (!container || !row) return;
 
   let host = row.querySelector<HTMLElement>(".esplay-scout-inline");
@@ -314,10 +304,7 @@ function place(
   }
 
   const compact =
-    settings.layout === "compact" ||
-    (settings.auto &&
-      ((settings.compactEnhancer && enhancer()) ||
-        container.getBoundingClientRect().width < 300));
+    settings.layout === "compact" || enhancer() || container.getBoundingClientRect().width < 300;
 
   const tags = settings.tags
     ? (result.tags?.length ? result.tags : (result.reason==='identity_unlinked'?'Steam-koppling saknas':result.text).split(" · "))
@@ -375,226 +362,23 @@ function clearRows() {
   document.querySelectorAll(".esplay-scout-inline").forEach((e) => e.remove());
 }
 
-function settingControl(
-  key: keyof Settings,
-  label: string,
-  options?: [string, string][],
-) {
-  const row = element("label", label);
-  let input: HTMLInputElement | HTMLSelectElement;
-  if (options) {
-    input = element("select");
-    for (const [value, text] of options) {
-      const option = element("option", text);
-      option.value = value;
-      input.append(option);
-    }
-    input.value = String(settings[key]);
-  } else {
-    input = element("input");
-    input.type = "checkbox";
-    input.checked = !!settings[key];
-  }
-  input.name = key;
-  input.addEventListener("change", () => {
-    const value =
-      input instanceof HTMLInputElement ? input.checked : input.value;
-    settings = normalize({
-      ...settings,
-      [key]: value,
-    });
-    try {
-      void chrome.storage?.local.set({ esplayScoutSettings: settings });
-    } catch {}
-    generation++;
-    controller?.abort();
-    if (key === "concurrency")
-      void send({
-        type: "pipelineOptions",
-        data: { concurrency: Number(settings.concurrency) },
-      }).catch(() => {});
-    clearRows();
-    schedule(true);
-  });
-  row.append(input);
-  return row;
-}
-
 function openSettings() {
   if (!root) return;
-  let dialog = root.querySelector<HTMLDialogElement>("#esplay-scout-settings");
-  if (dialog) {
-    if (!dialog.open) dialog.showModal();
-    return;
-  }
-  dialog = element("dialog");
-  dialog.id = "esplay-scout-settings";
-  dialog.className = "dialog";
-  dialog.setAttribute("aria-label", "Esplay Scout inställningar");
-  const header = element("div");
-  header.className = "header";
-  header.append(element("h2", "Esplay Scout"));
-  const close = element("button", "×");
-  close.className = "close";
-  close.setAttribute("aria-label", "Stäng inställningar");
-  close.onclick = () => dialog!.close();
-  header.append(close);
-  dialog.append(
-    header,
-    element("p", "Scouting från dina importerade matcher."),
-  );
-
-  const group = (title: string) => dialog!.append(element("h3", title));
-  const toggle = (key: keyof Settings, label: string) =>
-    dialog!.append(settingControl(key, label));
-  const select = (
-    key: keyof Settings,
-    label: string,
-    options: [string, string][],
-  ) => dialog!.append(settingControl(key, label, options));
-
-  group("Scouting");
-  for (const [key, label] of [
-    ["enabled", "Aktivera scouting"],
-    ["opponents", "Visa motståndare"],
-    ["teammates", "Visa lagkamrater"],
-    ["tags", "Visa beteendetaggar"],
-    ["details", "Öppna detaljer vid klick"],
-    ["mapOnly", "Endast vald karta"],
-    ["insufficient", "Visa vid otillräcklig data"],
-  ] as [keyof Settings, string][])
-    toggle(key, label);
-
-  const identityLabel = element("label", "Mitt SteamID64 eller Steam-profillänk");
-  const identityInput = element("input");
-  identityInput.type = "text";
-  identityInput.name = "selfSteamId";
-  identityInput.placeholder = "SteamID64 eller /profiles/…";
-  identityInput.value = settings.selfSteamId;
-  identityInput.style.cssText =
-    "appearance:auto;width:120px;height:30px;border-radius:6px;";
-  identityInput.addEventListener("change", () => {
-    const value = steamIdentity(identityInput.value);
-    identityInput.setCustomValidity(identityInput.value.trim() && !value
-      ? "Ange ett giltigt SteamID64 eller en Steam-länk med /profiles/ och 17 siffror." : "");
-    if (!identityInput.reportValidity()) return;
-    settings = normalize({ ...settings, selfSteamId: value, selfId: "" });
-    identityInput.value = settings.selfSteamId;
-    void chrome.storage?.local.set({ esplayScoutSettings: settings });
-    schedule(true);
+  showSettings(root, {
+    settings: () => settings,
+    apply: next => {
+      settings = normalize(next);
+      generation++;
+      controller?.abort();
+      void chrome.storage?.local.set({ esplayScoutSettings: settings });
+    },
+    refresh: schedule,
+    clearRows,
+    clearCache: () => { cache.clear(); lastMetadata = 0; },
+    status: () => connection + " · " + updated,
+    pipeline: () => pipelineText,
+    onboarding: () => send({ type: "onboarding" }),
   });
-  identityLabel.append(identityInput);
-  dialog.append(identityLabel);
-  dialog.append(element("p", "Scout identifierar ditt lag från ditt inloggade Esplay-konto. Steam-kopplingen används för att hitta sparad statistik även efter namnbyten."));
-  select("side", "Analysera sida", [
-    ["ct", "CT"],
-    ["t", "T"],
-  ]);
-
-  dialog.append(
-    element(
-      "p",
-      "Utan kartval visar bred vy endast antal importerade matcher; kartbeteenden blandas aldrig.",
-    ),
-  );
-  group("Automatisk scouting");
-  toggle("automatic", "Planera scouting automatiskt");
-  select("historyTarget", "Mål för historiska matcher", [
-    ["1", "1"],
-    ["3", "3"],
-    ["5", "5"],
-    ["10", "10"],
-  ]);
-  toggle("historyCurrentOnly", "Prioritera endast aktuell karta");
-  toggle("refreshOld", "Uppdatera gamla profiler");
-  select("concurrency", "Samtidiga analyser", [
-    ["1", "1"],
-    ["2", "2"],
-  ]);
-  const pipelineStatus = element(
-    "p",
-    pipelineText ||
-      "Historikinsamling kräver Esplays tillstånd. Lokala filer kan analyseras automatiskt.",
-  );
-  pipelineStatus.className = "pipeline-status";
-  dialog.append(pipelineStatus);
-  const queueLink = element("a", "Öppna importkö");
-  queueLink.href = "http://127.0.0.1:8000/#queue";
-  queueLink.target = "_blank";
-  queueLink.rel = "noopener";
-  queueLink.className = "button button-secondary";
-  dialog.append(queueLink);
-  group("Visning");
-  select("layout", "Layout", [
-    ["compact", "Kompakt"],
-    ["expanded", "Utökad"],
-  ]);
-  select("size", "Textstorlek", [
-    ["10", "10 px"],
-    ["11", "11 px"],
-    ["12", "12 px"],
-    ["13", "13 px"],
-  ]);
-  toggle("confidence", "Visa underlagets säkerhet");
-  toggle("rounds", "Visa antal rundor");
-  select("maxTags", "Antal beteenden", [
-    ["1", "1"],
-    ["2", "2"],
-    ["3", "3"],
-  ]);
-
-  group("Kompatibilitet");
-  toggle("auto", "Automatisk layout");
-  toggle("compactEnhancer", "Kompakt med Enhancer");
-  select("placement", "Placering av scouting", [
-    ["auto", "Under namnet"],
-    ["section", "Egen rad i spelarkort"],
-  ]);
-  const reset = element("button", "Återställ layout");
-  reset.className = "button button-secondary";
-  reset.onclick = () => {
-    settings = {
-      ...settings,
-      layout: defaults.layout,
-      size: defaults.size,
-      auto: true,
-      compactEnhancer: true,
-      placement: "auto",
-    };
-    void chrome.storage?.local.set({ esplayScoutSettings: settings });
-    dialog!.close();
-    dialog!.remove();
-    openSettings();
-    clearRows();
-    schedule();
-  };
-  dialog.append(reset);
-
-  group("Data");
-  const actions = element("div");
-  actions.className = "actions";
-  const clear = element("button", "Rensa cache");
-  clear.className = "button button-secondary";
-  clear.onclick = () => {
-    cache.clear();
-    lastMetadata = 0;
-    schedule(true);
-  };
-  const dashboard = element("a", "Öppna dashboard");
-  dashboard.className = "button button-primary";
-  dashboard.href = "http://127.0.0.1:8000/#lobby";
-  dashboard.target = "_blank";
-  dashboard.rel = "noopener";
-  const setup = element("button", "Profil och delning");
-  setup.className = "button button-secondary";
-  setup.onclick = () => void send({ type: "onboarding" }).catch(() => {});
-  actions.append(clear, dashboard, setup);
-  const status = element("p", connection + " · " + updated);
-  status.className = "status";
-  dialog.append(actions, status);
-  root.append(dialog);
-  dialog.showModal();
-  dialog.addEventListener("close", () => dialog!.remove(), { once: true });
 }
 
 let railObserver: ResizeObserver | undefined, observedRail: Element | undefined;

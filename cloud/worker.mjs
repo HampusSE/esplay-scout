@@ -123,7 +123,7 @@ export default {
   async scheduled(_event, env) {
     await env.DB.batch([
       env.DB.prepare(
-        "DELETE FROM matches WHERE julianday(COALESCE(played_at,created_at)) < julianday('now','-90 days')",
+        "DELETE FROM matches WHERE julianday(created_at) < julianday('now','-90 days') OR (played_at IS NOT NULL AND julianday(played_at) < julianday('now','-90 days'))",
       ),
       env.DB.prepare(
         "DELETE FROM identities WHERE steam_id NOT IN (SELECT player_id FROM match_players)",

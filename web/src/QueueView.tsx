@@ -226,7 +226,7 @@ export function QueueView() {
                     ? "Kontrollera att filen hör till matchen och har rätt karta."
                     : j.reason === "temporary"
                       ? "Tillfälligt problem. Försöker igen automatiskt."
-                      : j.reason}
+                      : j.reason==='shared_reuse'?'Analysen fanns redan i den gemensamma databasen.':j.reason==='recovered_after_restart'?'Återupptagen efter omstart.':j.reason==='worker_error'?'Ett tillfälligt analysproblem. Ett nytt försök planeras.':j.reason==='rate_limit'?'Inväntar nästa tillåtna försök.':j.reason}
               </p>
             )}
             <div className="actions">

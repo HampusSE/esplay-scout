@@ -71,7 +71,7 @@ Schemalagd rensning tar bort central matchdata efter 90 dagar och tar bort ident
 
 - Byggkontroll och TypeScript godkända.
 - 115 Python-tester, inklusive lokal VPK-geometri på tio kartor och verklig demo, godkända vid full körning.
-- 5 Workers-tester med riktig SQLite bakom D1-gränssnittet: två medlemmar, skriv-/läsrätt, samtycke, deduplicering, kartseparering och validering.
+- 6 Workers-tester med riktig SQLite bakom D1-gränssnittet: två medlemmar, skriv-/läsrätt, samtycke, deduplicering, kartseparering och validering.
 - 16 Playwright-tester: inklusive förmatchfixture med kontinuerliga DOM-uppdateringar och kartval utan omladdning, importkö och installationsguide.
 - Installerat tillägg i isolerad Brave: en verklig, ej avslutad match visade 11 Scout-rader, inklusive matchens extra/ersatta deltagare. Fem motståndare identifierades för den explicit valda testidentiteten. Inga externa demos hämtades. Datan för de spelare som saknades i lokal databas visades som saknad, aldrig som påhittade beteenden.
 - Användarens tidigare länk var redan avslutad vid kontrollen. Exakt kartvalsförlopp på användarens egen inloggade lobby kunde inte återspelas; detta täcks av förmatchfixture och behöver även återkontrolleras vid nästa faktiska match.

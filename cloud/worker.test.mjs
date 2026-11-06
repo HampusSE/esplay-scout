@@ -236,3 +236,5 @@ test("ett senare verifierat match-ID kompletterar deduplicering utan en ny analy
   assert.equal(db.prepare("SELECT count(*) n FROM matches").get().n, 1);
   db.close();
 });
+
+test('90 dagars retention gäller även om en bidragsgivares matchdatum ligger i framtiden',async()=>{const {db,env}=await fixture();await worker.fetch(req('/v1/contributions',packet()),env);db.prepare("UPDATE matches SET played_at='2099-01-01T00:00:00Z',created_at='2020-01-01T00:00:00Z'").run();await worker.scheduled({},env);assert.equal(db.prepare('SELECT count(*) n FROM matches').get().n,0);assert.equal(db.prepare('SELECT count(*) n FROM identities').get().n,0);db.close();});

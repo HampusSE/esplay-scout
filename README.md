@@ -6,6 +6,8 @@ Lokal scouting för CS2 med spårbara positionsobservationer. Projektet använde
 
 Lokal demoimport, SQLite-lagring, positionsanalys och deltagande i första duellen fungerar. Verklig Esplay-demo har importerats och räknats om lokalt. Ingen användares matchdata ingår i repot.
 
+Version 0.4 prioriterar scouting före matchstart, automatisk analys av redan nedladdade filer och en förberedd delad databas. Läs [implementation och verifiering](docs/PIPELINE-OCH-KARTOR-0.4.md) och [drift, kostnader och aktivering](docs/DRIFT-OCH-DELNING.md). Esplay-hämtning kräver fortfarande verifierat tillstånd. Den centrala tjänsten är implementerad men inte publicerad; ingen privat matchdata laddas upp som standard.
+
 Version 0.3.2 visar en ikonknapp under Enhancer med samma bredd. Utan Enhancer visas den överst i samma vänsterspalt. Efter lokal uppdatering: läs in tillägget igen på `brave://extensions` och ladda om Esplay.
 
 Version 0.3 har en isolerad inställningspanel, sparade tilläggsinställningar och verifierad samkörning med Esplay Enhancer 2.4.22. Se [kompatibilitetsrapporten](docs/KOMPATIBILITET-0.3.md) för testomfång och begränsningar.

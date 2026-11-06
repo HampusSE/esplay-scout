@@ -1,15 +1,35 @@
 const base = "http://127.0.0.1:8000/api";
+let localToken: string | undefined;
 const requests = new Map<number, Set<AbortController>>();
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id ?? -1;
+  if (message?.type === "onboarding") {
+    void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
+    reply({ ok: true });
+    return;
+  }
   if (message?.type === "cancelScout") {
     for (const request of requests.get(tab) || []) request.abort();
     requests.delete(tab);
     reply({ ok: true });
     return;
   }
-  if (message?.type !== "scout" && message?.type !== "maps") return;
+  if (
+    ![
+      "scout",
+      "maps",
+      "pipelinePlan",
+      "pipelineStatus",
+      "pipelineOptions",
+    ].includes(message?.type)
+  )
+    return;
   let path = "/maps";
+  const mutation =
+    message.type === "pipelinePlan" || message.type === "pipelineOptions";
+  if (message.type === "pipelineStatus") path = "/pipeline";
+  if (message.type === "pipelinePlan") path = "/pipeline/plan";
+  if (message.type === "pipelineOptions") path = "/pipeline/options";
   if (message.type === "scout") {
     if (!/^(esplay:\d{1,12}|\d{17})$/.test(message.player_id)) {
       reply({ ok: false });
@@ -28,7 +48,27 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   group.add(controller);
   requests.set(tab, group);
   const timeout = setTimeout(() => controller.abort(), 5000);
-  fetch(base + path, { credentials: "omit", signal: controller.signal })
+  (async () => {
+    if (mutation && !localToken) {
+      const session = await fetch(base + "/extension/session", {
+        credentials: "omit",
+        signal: controller.signal,
+      });
+      if (!session.ok) throw Error();
+      localToken = (await session.json()).token;
+    }
+    const response = await fetch(base + path, {
+      credentials: "omit",
+      signal: controller.signal,
+      method: mutation ? "POST" : "GET",
+      headers: mutation
+        ? { "Content-Type": "application/json", "X-Scout-Token": localToken! }
+        : undefined,
+      body: mutation ? JSON.stringify(message.data) : undefined,
+    });
+    if (response.status === 403) localToken = undefined;
+    return response;
+  })()
     .then(async (response) => {
       if (!response.ok) throw Error();
       reply({ ok: true, data: await response.json() });
@@ -44,4 +84,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 chrome.tabs.onRemoved.addListener((tab) => {
   for (const request of requests.get(tab) || []) request.abort();
   requests.delete(tab);
+});
+
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install")
+    void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
 });

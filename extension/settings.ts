@@ -1,5 +1,10 @@
 export const defaults = {
   enabled: true,
+  automatic: true,
+  historyTarget: "10",
+  refreshOld: true,
+  historyCurrentOnly: true,
+  concurrency: "1",
   opponents: true,
   teammates: true,
   tags: true,
@@ -16,6 +21,8 @@ export const defaults = {
   insufficient: true,
   side: "ct",
   ownTeam: "unknown",
+  selfId: "",
+  ownTeamMatch: "",
 };
 export type Settings = typeof defaults;
 export function normalize(value: Partial<Settings> = {}): Settings {
@@ -25,6 +32,8 @@ export function normalize(value: Partial<Settings> = {}): Settings {
       (result as any)[key] = value[key];
   }
   const choices: Record<string, string[]> = {
+    historyTarget: ["1", "3", "5", "10"],
+    concurrency: ["1", "2"],
     layout: ["compact", "expanded"],
     size: ["10", "11", "12", "13"],
     maxTags: ["1", "2", "3"],
@@ -35,5 +44,6 @@ export function normalize(value: Partial<Settings> = {}): Settings {
   for (const [key, allowed] of Object.entries(choices))
     if (!allowed.includes((result as any)[key]))
       (result as any)[key] = (defaults as any)[key];
+  if (result.selfId && !/^\d{1,12}$/.test(result.selfId)) result.selfId = "";
   return result;
 }

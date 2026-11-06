@@ -18,6 +18,9 @@ type Metric = {
 type Scout = {
   status: string;
   text: string;
+  reason?:string;
+  freshness?: string;
+  notice?: string;
   matches?: number;
   metrics?: Metric[];
   tags?: string[];
@@ -118,7 +121,14 @@ function setStatus(ok: boolean) {
 async function getScout(id: string, map: string | undefined) {
   const key = [id, map, settings.side].join("|"),
     old = cache.get(key);
-  if (old && Date.now() - old.at < 30000) return old.data;
+  if (
+    old &&
+    Date.now() - old.at <
+      (["missing", "pending", "waiting"].includes(old.data.status)
+        ? 1000
+        : 30000)
+  )
+    return old.data;
   if (inflight.has(key)) return inflight.get(key)!;
   const request = send<Scout>({
     type: "scout",
@@ -174,6 +184,7 @@ function detail(result: Scout, map: string | undefined) {
     element("p", result.text),
   );
 
+  if(result.reason==='identity_unlinked')dialog.append(element('p','Esplay-ID:t saknar ännu en verifierad koppling till demofilernas Steam-ID. Koppla profilen i dashboarden eller hämta kopplingen från en godkänd delad databas.'));
   const dl = element("dl");
   for (const metric of result.metrics || []) {
     dl.append(
@@ -181,9 +192,13 @@ function detail(result: Scout, map: string | undefined) {
         "dt",
         metric.metric === "opening_duel"
           ? "Deltagande i första duellen"
-          : "Position vid " +
-              metric.metric.replace("position_", "").replace("s", "") +
-              " sekunder",
+          : metric.metric === "areas_10_30s"
+            ? "Områden vid 10/20/30 sekunder"
+            : metric.metric === "damage_0_20s"
+              ? "Skada under första 20 sekunderna"
+              : "Position vid " +
+                metric.metric.replace("position_", "").replace("s", "") +
+                " sekunder",
       ),
       element(
         "dd",
@@ -201,6 +216,72 @@ function detail(result: Scout, map: string | undefined) {
   root.append(dialog);
   dialog.showModal();
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
+}
+
+function ownTeamFor(meta: Meta) {
+  return (
+    meta.users.find((u) => String(u.id) === settings.selfId)?.team ??
+    (settings.ownTeamMatch === inspect().match && settings.ownTeam !== "unknown"
+      ? Number(settings.ownTeam)
+      : undefined)
+  );
+}
+let lastPlanKey = "",
+  lastPlanAt = 0,
+  pipelineText = "";
+async function updatePipeline(meta: Meta, map: string | undefined) {
+  if (!settings.automatic) return;
+  const ownTeam = ownTeamFor(meta);
+  if (!ownTeam) {
+    pipelineText =
+      "Ange ditt Esplay-ID eller välj ditt lag för att identifiera fem motståndare.";
+    return;
+  }
+  const opponents = meta.users
+    .filter((u) => u.team !== ownTeam && [1, 2].includes(u.team ?? 0))
+    .map((u) => "esplay:" + u.id);
+  if (opponents.length !== 5) {
+    pipelineText = "Inväntar exakt fem motståndare.";
+    return;
+  }
+  const data = {
+    opponents,
+    map,
+    side: settings.side,
+    target: Number(settings.historyTarget),
+    refresh_old: settings.refreshOld,
+    current_only: settings.historyCurrentOnly,
+  };
+  const key = JSON.stringify([inspect().match, data, settings.concurrency]);
+  if (key === lastPlanKey && Date.now() - lastPlanAt < 30000) return;
+  lastPlanKey = key;
+  lastPlanAt = Date.now();
+  try {
+    await send({
+      type: "pipelineOptions",
+      data: { concurrency: Number(settings.concurrency) },
+    });
+    const result = await send<{
+      jobs: { status: string }[];
+      unlinked_players?: string[];
+      history_status: string;
+      reason: string;
+    }>({ type: "pipelinePlan", data });
+    const active = result.jobs.filter((j) =>
+      ["queued", "running", "retry"].includes(j.status),
+    ).length;
+    pipelineText = active
+      ? `Uppdaterar · ${active} matcher i importkön`
+      : (result.unlinked_players?.length
+          ? `${result.unlinked_players.length} spelare saknar verifierad Steam-koppling. `
+          : "") + result.reason;
+    const state = root?.querySelector(".pipeline-status");
+    if (state) state.textContent = pipelineText;
+  } catch {
+    pipelineText =
+      "Importkön kunde inte nås. Sparad scouting visas fortfarande.";
+    lastPlanKey = "";
+  }
 }
 
 function place(
@@ -242,12 +323,21 @@ function place(
         container.getBoundingClientRect().width < 300));
 
   const tags = settings.tags
-    ? (result.tags?.length ? result.tags : result.text.split(" · "))
+    ? (result.tags?.length ? result.tags : (result.reason==='identity_unlinked'?'Steam-koppling saknas':result.text).split(" · "))
         .slice(0, Math.min(Number(settings.maxTags), compact ? 2 : 3))
         .join(" · ")
     : "Scouting";
 
-  const label = (map ? settings.side.toUpperCase() + " · " : "") + tags;
+  const label =
+    (map ? settings.side.toUpperCase() + " · " : "") +
+    tags +
+    (result.notice
+      ? " · " + result.notice
+      : result.freshness === "stale"
+        ? " · Äldre underlag"
+        : result.freshness === "unknown" && result.status === "ready"
+          ? " · Matchdatum saknas"
+          : "");
 
   const signature = JSON.stringify([
     label,
@@ -312,12 +402,21 @@ function settingControl(
   input.addEventListener("change", () => {
     const value =
       input instanceof HTMLInputElement ? input.checked : input.value;
-    settings = normalize({ ...settings, [key]: value });
+    settings = normalize({
+      ...settings,
+      [key]: value,
+      ...(key === "ownTeam" ? { ownTeamMatch: inspect().match || "" } : {}),
+    });
     try {
       void chrome.storage?.local.set({ esplayScoutSettings: settings });
     } catch {}
     generation++;
     controller?.abort();
+    if (key === "concurrency")
+      void send({
+        type: "pipelineOptions",
+        data: { concurrency: Number(settings.concurrency) },
+      }).catch(() => {});
     clearRows();
     schedule(true);
   });
@@ -370,7 +469,23 @@ function openSettings() {
   ] as [keyof Settings, string][])
     toggle(key, label);
 
-  select("ownTeam", "Mitt lag", [
+  const identityLabel = element("label", "Mitt numeriska Esplay-ID");
+  const identityInput = element("input");
+  identityInput.type = "text";
+  identityInput.name = "selfId";
+  identityInput.inputMode = "numeric";
+  identityInput.value = settings.selfId;
+  identityInput.style.cssText =
+    "appearance:auto;width:120px;height:30px;border-radius:6px;";
+  identityInput.addEventListener("change", () => {
+    settings = normalize({ ...settings, selfId: identityInput.value.trim() });
+    identityInput.value = settings.selfId;
+    void chrome.storage?.local.set({ esplayScoutSettings: settings });
+    schedule(true);
+  });
+  identityLabel.append(identityInput);
+  dialog.append(identityLabel);
+  select("ownTeam", "Mitt lag (reservval)", [
     ["unknown", "Inte valt"],
     ["1", "Lag 1"],
     ["2", "Lag 2"],
@@ -378,7 +493,7 @@ function openSettings() {
   dialog.append(
     element(
       "p",
-      "Välj ditt lag för filtrering. Utan lagval visas båda lagen när båda filtren är aktiva.",
+      "Ditt Esplay-ID följer dig mellan matcher och identifierar laget automatiskt. Lag 1/2 är ett reservval för den aktuella matchen.",
     ),
   );
   select("side", "Analysera sida", [
@@ -392,6 +507,33 @@ function openSettings() {
       "Utan kartval visar bred vy endast antal importerade matcher; kartbeteenden blandas aldrig.",
     ),
   );
+  group("Automatisk scouting");
+  toggle("automatic", "Planera scouting automatiskt");
+  select("historyTarget", "Mål för historiska matcher", [
+    ["1", "1"],
+    ["3", "3"],
+    ["5", "5"],
+    ["10", "10"],
+  ]);
+  toggle("historyCurrentOnly", "Prioritera endast aktuell karta");
+  toggle("refreshOld", "Uppdatera gamla profiler");
+  select("concurrency", "Samtidiga analyser", [
+    ["1", "1"],
+    ["2", "2"],
+  ]);
+  const pipelineStatus = element(
+    "p",
+    pipelineText ||
+      "Historikinsamling kräver Esplays tillstånd. Lokala filer kan analyseras automatiskt.",
+  );
+  pipelineStatus.className = "pipeline-status";
+  dialog.append(pipelineStatus);
+  const queueLink = element("a", "Öppna importkö");
+  queueLink.href = "http://127.0.0.1:8000/#queue";
+  queueLink.target = "_blank";
+  queueLink.rel = "noopener";
+  queueLink.className = "button button-secondary";
+  dialog.append(queueLink);
   group("Visning");
   select("layout", "Layout", [
     ["compact", "Kompakt"],
@@ -454,7 +596,10 @@ function openSettings() {
   dashboard.href = "http://127.0.0.1:8000/#lobby";
   dashboard.target = "_blank";
   dashboard.rel = "noopener";
-  actions.append(clear, dashboard);
+  const setup = element("button", "Profil och delning");
+  setup.className = "button button-secondary";
+  setup.onclick = () => void send({ type: "onboarding" }).catch(() => {});
+  actions.append(clear, dashboard, setup);
   const status = element("p", connection + " · " + updated);
   status.className = "status";
   dialog.append(actions, status);
@@ -569,133 +714,168 @@ function mount() {
   positionLauncher();
 }
 
+let refreshRunning = false,
+  refreshKey = "",
+  refreshSerial = 0,
+  refreshAgain = false,
+  forceAgain = false;
 async function refresh(force = false) {
-  mount();
-  positionLauncher();
-  const path = location.pathname,
-    match = inspect().match;
-  sitePath = path;
-  if (!match || path.endsWith("/replay")) {
-    if (currentPath) stopLobby();
+  const key = location.pathname + "|" + JSON.stringify(settings);
+  if (refreshRunning && refreshKey === key) {
+    refreshAgain = true;
+    forceAgain = forceAgain || force;
     return;
   }
-  if (currentPath !== path) {
-    stopLobby();
-    currentPath = path;
-    startLobby();
-  }
-  mount();
-  positionLauncher();
-  if (!settings.enabled) {
-    clearRows();
-    return;
-  }
-  const epoch = ++generation;
-  controller?.abort();
-  controller = new AbortController();
+  refreshRunning = true;
+  refreshKey = key;
+  const serial = ++refreshSerial;
   try {
-    if (!Object.keys(maps).length) {
-      try {
-        maps = await send({ type: "maps" });
-      } catch {
-        setStatus(false);
-        return;
-      }
+    mount();
+    positionLauncher();
+    const path = location.pathname,
+      match = inspect().match;
+    sitePath = path;
+    if (!match || path.endsWith("/replay")) {
+      if (currentPath) stopLobby();
+      return;
     }
-    if (epoch !== generation) return;
-
-    if (force || !metadata || Date.now() - lastMetadata > 10000) {
-      const activeController = controller;
-      const timeout = setTimeout(() => activeController.abort(), 8000);
-      try {
-        const response = await fetch(
-          "/api/match/get?id=" + encodeURIComponent(match),
-          { credentials: "same-origin", signal: activeController.signal },
-        );
-        if (!response.ok) throw Error();
-        const data = await response.json();
-        if (epoch !== generation) return;
-        metadata = {
-          map_id: data.map_id,
-          users: Array.isArray(data.users) ? data.users : [],
-        };
-        lastMetadata = Date.now();
-      } finally {
-        clearTimeout(timeout);
-      }
+    if (currentPath !== path) {
+      stopLobby();
+      currentPath = path;
+      startLobby();
     }
-
-    const meta = metadata!;
-    const selected = Object.entries(maps).find(
-      ([, m]) => m.esplay_id === meta.map_id,
-    )?.[0];
-
-    const anchors = Array.from(
-      document.querySelectorAll<HTMLAnchorElement>('a.truncate[href^="/u/"]'),
-    ).filter(
-      (a) =>
-        visible(a) &&
-        a.textContent?.trim() &&
-        a.closest("div.truncate.pl-1.py-1"),
-    );
-
-    await Promise.all(
-      anchors.slice(0, 20).map(async (anchor) => {
-        let slug;
+    mount();
+    positionLauncher();
+    if (!settings.enabled) {
+      clearRows();
+      return;
+    }
+    const epoch = ++generation;
+    controller?.abort();
+    controller = new AbortController();
+    try {
+      if (!Object.keys(maps).length) {
         try {
-          slug = decodeURIComponent(new URL(anchor.href).pathname.slice(3));
-        } catch {
-          return;
-        }
-        const user = meta.users.find((u) => u.username === slug);
-        if (!user || !Number.isSafeInteger(user.id)) return;
-
-        const own =
-          settings.ownTeam === "unknown"
-            ? null
-            : Number(settings.ownTeam) === user.team;
-        if (
-          (own === true && !settings.teammates) ||
-          (own === false && !settings.opponents) ||
-          (own === null && (!settings.teammates || !settings.opponents))
-        ) {
-          anchor
-            .closest("div.truncate.pl-1.py-1")
-            ?.querySelector(".esplay-scout-inline")
-            ?.remove();
-          return;
-        }
-
-        try {
-          const data = await getScout(
-            "esplay:" + user.id,
-            selected || undefined,
-          );
-          const displayData =
-            !selected && settings.mapOnly
-              ? { ...data, text: "Inväntar kartval" }
-              : data;
-
-          if (
-            epoch === generation &&
-            anchor.isConnected &&
-            location.pathname === path
-          )
-            place(anchor, displayData, selected);
+          maps = await send({ type: "maps" });
         } catch {
           setStatus(false);
-          if (epoch === generation && anchor.isConnected)
-            place(
-              anchor,
-              { status: "offline", text: "Scoutingdatabasen är offline" },
-              selected,
-            );
+          return;
         }
-      }),
-    );
-  } catch {
-    if (epoch === generation) clearRows();
-    /* Authorization failures never trigger guessed metadata. */
+      }
+      if (epoch !== generation) return;
+
+      if (
+        force ||
+        !metadata ||
+        Date.now() - lastMetadata > (metadata?.map_id ? 10000 : 1000)
+      ) {
+        const activeController = controller;
+        const timeout = setTimeout(() => activeController.abort(), 8000);
+        try {
+          const response = await fetch(
+            "/api/match/get?id=" + encodeURIComponent(match),
+            { credentials: "same-origin", signal: activeController.signal },
+          );
+          if (!response.ok) throw Error();
+          const data = await response.json();
+          if (epoch !== generation) return;
+          metadata = {
+            map_id: data.map_id,
+            users: Array.isArray(data.users) ? data.users : [],
+          };
+          lastMetadata = Date.now();
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
+      const meta = metadata!;
+      const selected = Object.entries(maps).find(
+        ([, m]) => m.esplay_id === meta.map_id,
+      )?.[0];
+
+      void updatePipeline(meta, selected);
+      const anchors = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>('a.truncate[href^="/u/"]'),
+      ).filter(
+        (a) =>
+          visible(a) &&
+          a.textContent?.trim() &&
+          a.closest("div.truncate.pl-1.py-1"),
+      );
+
+      await Promise.all(
+        anchors.slice(0, 20).map(async (anchor) => {
+          let slug;
+          try {
+            slug = decodeURIComponent(new URL(anchor.href).pathname.slice(3));
+          } catch {
+            return;
+          }
+          const user = meta.users.find((u) => u.username === slug);
+          if (!user || !Number.isSafeInteger(user.id)) return;
+
+          const ownTeam = ownTeamFor(meta);
+          const own = ownTeam === undefined ? null : ownTeam === user.team;
+          if (
+            (own === true && !settings.teammates) ||
+            (own === false && !settings.opponents) ||
+            (own === null && (!settings.teammates || !settings.opponents))
+          ) {
+            anchor
+              .closest("div.truncate.pl-1.py-1")
+              ?.querySelector(".esplay-scout-inline")
+              ?.remove();
+            return;
+          }
+
+          try {
+            const data = await getScout(
+              "esplay:" + user.id,
+              selected || undefined,
+            );
+            const displayData =
+              !selected && settings.mapOnly
+                ? { ...data, text: "Inväntar kartval" }
+                : data;
+
+            if (
+              epoch === generation &&
+              anchor.isConnected &&
+              location.pathname === path
+            )
+              place(anchor, displayData, selected);
+          } catch {
+            setStatus(false);
+            if (epoch === generation && anchor.isConnected) {
+              const previous = cache.get(
+                ["esplay:" + user.id, selected, settings.side].join("|"),
+              )?.data;
+              place(
+                anchor,
+                previous
+                  ? { ...previous, notice: "Uppdatering misslyckades" }
+                  : { status: "offline", text: "Scoutingdatabasen är offline" },
+                selected,
+              );
+            }
+          }
+        }),
+      );
+    } catch {
+      if (epoch === generation) clearRows();
+      /* Authorization failures never trigger guessed metadata. */
+    }
+  } finally {
+    if (serial === refreshSerial) {
+      refreshRunning = false;
+      if (refreshAgain) {
+        const nextForce = forceAgain;
+        refreshAgain = false;
+        forceAgain = false;
+        schedule(nextForce);
+      }
+    }
   }
 }
 
@@ -719,7 +899,7 @@ function startLobby() {
   observer.observe(document.body, { subtree: true, childList: true });
   timer = setInterval(() => {
     if (document.visibilityState === "visible") void refresh();
-  }, 10000);
+  }, 1500);
 }
 
 function stopLobby() {

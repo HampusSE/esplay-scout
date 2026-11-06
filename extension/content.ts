@@ -2,9 +2,8 @@ import tokens from "../shared/design.css";
 
 import { defaults, normalize, steamIdentity, type Settings } from "./settings";
 
-type User = { id: number; username: string; team?: number };
-
-type Meta = { map_id?: number; users: User[] };
+import { SessionIdentity, ownTeam, type Meta } from "./identity";
+const sessionIdentity = new SessionIdentity();
 
 type Metric = {
   metric: string;
@@ -222,14 +221,7 @@ function detail(result: Scout, map: string | undefined) {
 }
 
 function ownTeamFor(meta: Meta) {
-  return (
-    meta.users.find((u) => settings.selfSteamId
-      ? identities[String(u.id)] === settings.selfSteamId
-      : String(u.id) === settings.selfId)?.team ??
-    (settings.ownTeamMatch === inspect().match && settings.ownTeam !== "unknown"
-      ? Number(settings.ownTeam)
-      : undefined)
-  );
+  return ownTeam(meta, settings, identities, sessionIdentity.id);
 }
 let lastPlanKey = "",
   lastPlanAt = 0,
@@ -239,7 +231,7 @@ async function updatePipeline(meta: Meta, map: string | undefined) {
   const ownTeam = ownTeamFor(meta);
   if (!ownTeam) {
     pipelineText =
-      "Koppla ditt SteamID64 i Scout. Saknas en verifierad Esplay-koppling kan du välja ditt lag för denna match.";
+      "Ditt konto kunde inte identifieras i lobbyn. Kontrollera att du är inloggad på Esplay eller koppla Steam-profilen. Tillgänglig scouting visas ändå.";
     return;
   }
   const opponents = meta.users
@@ -410,7 +402,6 @@ function settingControl(
     settings = normalize({
       ...settings,
       [key]: value,
-      ...(key === "ownTeam" ? { ownTeamMatch: inspect().match || "" } : {}),
     });
     try {
       void chrome.storage?.local.set({ esplayScoutSettings: settings });
@@ -494,17 +485,7 @@ function openSettings() {
   });
   identityLabel.append(identityInput);
   dialog.append(identityLabel);
-  select("ownTeam", "Mitt lag (reservval)", [
-    ["unknown", "Inte valt"],
-    ["1", "Lag 1"],
-    ["2", "Lag 2"],
-  ]);
-  dialog.append(
-    element(
-      "p",
-      "SteamID64 följer kontot vid namnbyten. Sparade Esplay–Steam-kopplingar identifierar ditt lag automatiskt. Lag 1/2 är ett reservval för den aktuella matchen.",
-    ),
-  );
+  dialog.append(element("p", "Scout identifierar ditt lag från ditt inloggade Esplay-konto. Steam-kopplingen används för att hitta sparad statistik även efter namnbyten."));
   select("side", "Analysera sida", [
     ["ct", "CT"],
     ["t", "T"],
@@ -567,7 +548,6 @@ function openSettings() {
   toggle("compactEnhancer", "Kompakt med Enhancer");
   select("placement", "Placering av scouting", [
     ["auto", "Under namnet"],
-    ["below", "Under namnet, manuell"],
     ["section", "Egen rad i spelarkort"],
   ]);
   const reset = element("button", "Återställ layout");
@@ -728,6 +708,9 @@ let refreshRunning = false,
   refreshSerial = 0,
   refreshAgain = false,
   forceAgain = false;
+function selectedMap(meta: Meta) {
+  return Object.entries(maps).find(([, map]) => map.esplay_id === meta.map_id)?.[0];
+}
 async function refresh(force = false) {
   const key = location.pathname + "|" + JSON.stringify(settings);
   if (refreshRunning && refreshKey === key) {
@@ -798,10 +781,11 @@ async function refresh(force = false) {
         }
       }
 
+      void sessionIdentity.refresh().then(() => {
+        if (location.pathname === path && metadata && ownTeamFor(metadata)) void updatePipeline(metadata, selectedMap(metadata));
+      });
       const meta = metadata!;
-      const selected = Object.entries(maps).find(
-        ([, m]) => m.esplay_id === meta.map_id,
-      )?.[0];
+      const selected = selectedMap(meta);
 
       // Identity lookup never delays cached scouting. Legacy IDs migrate when
       // a verified mapping exists; new links are retried without a page reload.

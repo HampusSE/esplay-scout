@@ -16,6 +16,7 @@ async function fixture(page: any) {
       },
     }),
   );
+  await page.route("https://esplay.com/api/user/me*", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({json:{id:123}}); });
   await page.goto("https://esplay.com/m/scout-settings");
   await page.evaluate(() => {
     const w = window as any;
@@ -98,7 +99,7 @@ test("inställningar sparas, filtrerar lag och ger tillgänglig detaljvy", async
   await page.getByRole("button", { name: "Stäng spelarvy" }).click();
   await page.getByRole("button", { name: "Esplay Scout", exact: true }).click();
   const panel = page.getByRole("dialog");
-  await panel.locator('[name="ownTeam"]').selectOption("1");
+  await expect(panel.locator('[name="ownTeam"]')).toHaveCount(0);
   await panel.locator('[name="teammates"]').uncheck();
   await expect(page.locator(".esplay-scout-inline")).toHaveCount(0);
   await panel.locator('[name="teammates"]').check();

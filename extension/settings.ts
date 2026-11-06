@@ -29,10 +29,8 @@ export const defaults = {
   placement: "auto",
   insufficient: true,
   side: "ct",
-  ownTeam: "unknown",
   selfId: "", // Legacy internal ID, retained only until a Steam identity is selected.
   selfSteamId: "",
-  ownTeamMatch: "",
 };
 export type Settings = typeof defaults;
 export function normalize(value: Partial<Settings> = {}): Settings {
@@ -47,9 +45,8 @@ export function normalize(value: Partial<Settings> = {}): Settings {
     layout: ["compact", "expanded"],
     size: ["10", "11", "12", "13"],
     maxTags: ["1", "2", "3"],
-    placement: ["auto", "below", "section"],
+    placement: ["auto", "section"],
     side: ["ct", "t"],
-    ownTeam: ["unknown", "1", "2"],
   };
   for (const [key, allowed] of Object.entries(choices))
     if (!allowed.includes((result as any)[key]))

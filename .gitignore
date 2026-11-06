@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.db-*
+*.dem
+*.har
+.env
+data/
+private/
+test-results/
+playwright-report/

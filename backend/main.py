@@ -1,0 +1,144 @@
+import json, os, tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from fastapi import FastAPI, File, UploadFile, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import select, delete, func
+from sqlalchemy.exc import IntegrityError
+from .database import database, MatchRow, PlayerRow, ParticipantRow, RoundRow, PositionRow, EventRow, ObservationRow, ProfileRow
+from .schema import Match
+from .analysis import observations, aggregate
+from .parsers import parse_demo
+
+def create_app(db_url=None):
+    app=FastAPI(title='Esplay Scout',version='0.1.0')
+    sessions=database(db_url)
+    app.state.sessions=sessions
+    app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'],allow_methods=['GET','POST','DELETE'],allow_headers=['Content-Type'])
+
+    @app.middleware('http')
+    async def local_only(request:Request,call_next):
+        # Protect local mutations from cross-site form submissions / DNS rebinding.
+        host=request.headers.get('host','').split(':')[0]
+        origin=request.headers.get('origin')
+        if host not in ('127.0.0.1','localhost','testserver'):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({'detail':'Endast lokal åtkomst'},status_code=403)
+        if request.method not in ('GET','HEAD','OPTIONS') and origin and origin not in ('http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({'detail':'Otillåtet ursprung'},status_code=403)
+        return await call_next(request)
+
+    def listing(row):
+        return {'id':row.id,'source':row.source,'source_id':row.source_id,'map':row.map,'completeness':row.completeness,'imported_at':row.imported_at,'rounds':len(row.payload['rounds']),'players':len(row.payload['players']),'limitations':row.payload.get('limitations',[])}
+
+    def save(match):
+        payload=match.model_dump(mode='json'); now=datetime.now(timezone.utc).isoformat()
+        with sessions.begin() as db:
+            existing=db.scalar(select(MatchRow).where(MatchRow.source==match.source,MatchRow.source_id==match.source_id))
+            if existing:
+                if existing.payload==payload or existing.completeness=='complete': return {'status':'duplicate','match':listing(existing)}
+                # Replacing partial input requires a strict superset of round coverage.
+                old={r['number'] for r in existing.payload['rounds']}; new={r.number for r in match.rounds}
+                if not old < new: raise HTTPException(409,'Matchen finns redan. Ny import måste utöka rundtäckningen; radera annars matchen först.')
+                db.delete(existing); db.flush()
+            row=MatchRow(source=match.source,source_id=match.source_id,map=match.map,completeness=match.completeness,imported_at=now,payload=payload)
+            db.add(row); db.flush()
+            for p in match.players:
+                player=db.get(PlayerRow,p.id)
+                if player: player.name=p.name; player.last_observed=now
+                else: db.add(PlayerRow(id=p.id,name=p.name,last_observed=now))
+                db.flush()
+                db.add(ParticipantRow(match_id=row.id,player_id=p.id,sides=sorted({v.side for r in match.rounds for v in r.positions if v.player_id==p.id})))
+            for r in match.rounds:
+                rr=RoundRow(match_id=row.id,number=r.number,data=r.model_dump(exclude={'positions','events'}));db.add(rr);db.flush()
+                db.add_all(PositionRow(round_id=rr.id,player_id=p.player_id,t=p.t,data=p.model_dump()) for p in r.positions)
+                db.add_all(EventRow(round_id=rr.id,data=e.model_dump()) for e in r.events)
+            db.add_all(ObservationRow(match_id=row.id,player_id=o['player_id'],data=o) for o in observations(match))
+            db.execute(delete(ProfileRow))
+            return {'status':'imported','match':listing(row)}
+
+    @app.get('/api/health')
+    def health(): return {'status':'ok','esplay_live':'unverified','demo_parser':'demoparser2'}
+
+    @app.get('/api/dashboard')
+    def dashboard():
+        with sessions() as db:
+            matches=db.scalars(select(MatchRow).order_by(MatchRow.id.desc())).all()
+            return {'matches':len(matches),'players':db.scalar(select(func.count()).select_from(PlayerRow)),'rounds':sum(len(m.payload['rounds']) for m in matches),'complete':sum(m.completeness=='complete' for m in matches),'recent':[listing(m) for m in matches[:8]],'esplay_live':'Ej verifierad; automatisk import avstängd'}
+
+    @app.post('/api/import/json')
+    def import_json(match:Match):
+        try: return save(match)
+        except IntegrityError: raise HTTPException(409,'Matchen importerades samtidigt. Uppdatera listan.')
+
+    @app.post('/api/import/demo')
+    def import_demo(file:UploadFile=File(...)):
+        if not (file.filename or '').lower().endswith('.dem'): raise HTTPException(422,'Välj en .dem-fil')
+        path=None
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.dem',delete=False) as target:
+                path=Path(target.name); total=0
+                while chunk:=file.file.read(1024*1024):
+                    total+=len(chunk)
+                    if total>512*1024*1024: raise HTTPException(413,'Maximal filstorlek är 512 MB')
+                    target.write(chunk)
+            if path.read_bytes()[:8]!=b'PBDEMS2\x00': raise HTTPException(422,'Filen är inte en CS2-demo')
+            return save(parse_demo(path))
+        except HTTPException: raise
+        except Exception as error:
+            raise HTTPException(422,f'Demofilen kunde inte tolkas ({type(error).__name__}). Kontrollera filen och parserstödet.') from error
+        finally:
+            if path: path.unlink(missing_ok=True)
+
+    @app.get('/api/matches')
+    def matches():
+        with sessions() as db: return [listing(m) for m in db.scalars(select(MatchRow).order_by(MatchRow.id.desc())).all()]
+
+    @app.get('/api/matches/{match_id}')
+    def match_detail(match_id:int):
+        with sessions() as db:
+            m=db.get(MatchRow,match_id)
+            if not m: raise HTTPException(404,'Matchen hittades inte')
+            return {**listing(m),'data':m.payload}
+
+    @app.delete('/api/matches/{match_id}')
+    def remove(match_id:int):
+        with sessions.begin() as db:
+            m=db.get(MatchRow,match_id)
+            if not m: raise HTTPException(404,'Matchen hittades inte')
+            db.delete(m);db.flush();db.execute(delete(ProfileRow))
+            db.execute(delete(PlayerRow).where(~PlayerRow.id.in_(select(ParticipantRow.player_id))))
+        return {'status':'deleted'}
+
+    @app.get('/api/players')
+    def players(q:str=''):
+        with sessions() as db:
+            result=[]
+            for p in db.scalars(select(PlayerRow)).all():
+                if q.lower() not in p.name.lower() and q not in p.id: continue
+                ids=db.scalars(select(ParticipantRow.match_id).where(ParticipantRow.player_id==p.id)).all()
+                ms=db.scalars(select(MatchRow).where(MatchRow.id.in_(ids))).all()
+                result.append({'id':p.id,'name':p.name,'matches':len(ms),'maps':sorted({m.map for m in ms}),'last_observed':p.last_observed})
+            return result
+
+    @app.get('/api/players/{player_id}/profile')
+    def profile(player_id:str,map:str,side:str='ct'):
+        if side not in ('ct','t','unknown'): raise HTTPException(422,'Ogiltig sida')
+        with sessions.begin() as db:
+            p=db.get(PlayerRow,player_id)
+            if not p: raise HTTPException(404,'Spelaren saknar analyserade matcher')
+            obs=db.execute(select(ObservationRow,MatchRow).join(MatchRow,MatchRow.id==ObservationRow.match_id).where(ObservationRow.player_id==player_id,MatchRow.map==map)).all()
+            values=[o.data for o,m in obs if o.data['side']==side]
+            result={'player':{'id':p.id,'name':p.name},'map':map,'side':side,**aggregate(values)}
+            cached=db.get(ProfileRow,(p.id,map,side))
+            if cached: cached.data=result; cached.updated_at=datetime.now(timezone.utc).isoformat()
+            else: db.add(ProfileRow(player_id=p.id,map=map,side=side,data=result,updated_at=datetime.now(timezone.utc).isoformat()))
+            return result
+
+    dist=Path(__file__).resolve().parents[1]/'web'/'dist'
+    if dist.exists(): app.mount('/',StaticFiles(directory=dist,html=True),name='web')
+    return app
+
+app=create_app()

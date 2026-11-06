@@ -183,14 +183,14 @@ test("offline databas återhämtas efter cachetömning utan extra komponenter", 
   await expect(page.locator(".esplay-scout-inline")).toHaveCount(1);
 });
 
-test("startsidan visar Scout till vänster om rank och sparar inställningar utan matchanrop", async ({
+test("startsidan dockar Scout under Enhancer och använder topposition utan Enhancer", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route("https://esplay.com/", (r) =>
     r.fulfill({
       contentType: "text/html",
-      body: '<style>body{background:#101112;color:white;font:14px system-ui}nav{position:fixed;top:0;left:0;right:0;height:55px;background:#18191b}#rank{position:fixed;top:72px;right:280px;width:284px;height:68px;border:1px solid #444;border-radius:12px;padding:8px;box-sizing:border-box}#enhancer{position:fixed;top:68px;left:64px;width:50px;height:300px;background:#7160ed}</style><nav>Esplay</nav><button id="enhancer">Enhancer</button><section id="rank"><span>Nuvarande rank</span><div>Elite 2</div></section><h1 style="margin-top:180px;text-align:center">Välkommen till Esplay</h1>',
+      body: '<style>body{background:#101112;color:white;font:14px system-ui}nav{position:fixed;top:0;left:0;right:0;height:55px;background:#18191b}#rank{position:fixed;top:72px;right:280px;width:284px;height:68px;border:1px solid #444;border-radius:12px;padding:8px;box-sizing:border-box}#enhancer{position:fixed;top:68px;left:64px;width:50px;height:300px;background:#7160ed}</style><nav>Esplay</nav><button id="enhancer" class="ee-rail-in">Enhancer</button><section id="rank"><span>Nuvarande rank</span><div>Elite 2</div></section><h1 style="margin-top:180px;text-align:center">Välkommen till Esplay</h1>',
     }),
   );
   await page.goto("https://esplay.com/");
@@ -222,11 +222,18 @@ test("startsidan visar Scout till vänster om rank och sparar inställningar uta
     name: "Esplay Scout",
     exact: true,
   });
-  await expect(launcher).toHaveText("Scout");
+  await expect(launcher).toHaveText("");
   const a = await launcher.boundingBox(),
-    b = await page.locator("#rank").boundingBox();
-  expect(a!.x + a!.width).toBeLessThan(b!.x);
-  expect(Math.abs(a!.y + a!.height / 2 - b!.y - b!.height / 2)).toBeLessThan(2);
+    b = await page.locator("#enhancer").boundingBox();
+  expect(a!.x).toBe(b!.x);
+  expect(a!.width).toBe(b!.width);
+  expect(a!.y).toBe(b!.y + b!.height + 8);
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>("#enhancer")!.style.height = "50px";
+  });
+  await expect
+    .poll(async () => (await launcher.boundingBox())!.y)
+    .toBe(b!.y + 50 + 8);
   await launcher.click();
   const panel = page.getByRole("dialog");
   await panel.locator('[name="size"]').selectOption("13");
@@ -234,8 +241,9 @@ test("startsidan visar Scout till vänster om rank och sparar inställningar uta
     await page.evaluate(() => (window as any).saved.esplayScoutSettings.size),
   ).toBe("13");
   await page.getByRole("button", { name: "Stäng inställningar" }).click();
-  await page.evaluate(() => document.querySelector("#rank")!.remove());
+  await page.evaluate(() => document.querySelector("#enhancer")!.remove());
   await expect(launcher).toBeVisible();
+  await expect.poll(async () => (await launcher.boundingBox())!.y).toBe(68);
   await page.setViewportSize({ width: 390, height: 844 });
   await launcher.click();
   await expect(panel).toBeVisible();

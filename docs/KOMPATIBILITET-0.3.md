@@ -1,5 +1,11 @@
 # Kompatibilitet och tillägg 0.3
 
+## Uppdatering 0.3.2: ikon under Enhancer
+
+Den synliga Scout-texten är borttagen. Siktesikonen behåller tooltip och tillgängligt namn ”Esplay Scout”. Knappen mäter Enhancers synliga `.ee-rail-in`, får exakt samma bredd och placeras 8 px under den i samma kolumn. En ResizeObserver följer menyn när den fälls ihop eller ändrar storlek. Om Enhancer saknas prioriteras toppositionen i samma vänsterspalt (64 px från vänster, 68 px från toppen i den observerade desktop-layouten). Befintlig kontroll av ledigt utrymme och mobilfallback kvarstår. Rankkortet används inte längre som ankare.
+
+Testet för startsidan kontrollerar ikon utan text, bredd, placering, hopfällning och borttagning av Enhancer. Installationskontrollen verifierar även den faktiska menygeometrin i Brave med officiella Enhancer. Beskrivningen av placering i 0.3.1 nedan är historisk.
+
 ## Uppdatering 0.3.1: inställningar på startsidan
 
 Scout-knappen med text och siktesikon finns nu på alla Esplay-sidor, även startsidan och repriser. Den prioriterar en ledig plats direkt till vänster om kortet med den synliga etiketten ”Nuvarande rank” eller ”Current rank”. Vid platsbrist används en annan uppmätt ledig yta. Placeringen följer DOM-uppdateringar, scroll och ändrad skärmstorlek. Scout ändrar inte rankkortet eller Enhancers meny.

@@ -6,7 +6,7 @@ Lokal scouting för CS2 med spårbara positionsobservationer. Projektet använde
 
 Lokal demoimport, SQLite-lagring, positionsanalys och deltagande i första duellen fungerar. Verklig Esplay-demo har importerats och räknats om lokalt. Ingen användares matchdata ingår i repot.
 
-Version 0.3.1 visar en Scout-knapp även på startsidan, helst till vänster om Nuvarande rank. Efter lokal uppdatering: läs in tillägget igen på `brave://extensions` och ladda om Esplay.
+Version 0.3.2 visar en ikonknapp under Enhancer med samma bredd. Utan Enhancer visas den överst i samma vänsterspalt. Efter lokal uppdatering: läs in tillägget igen på `brave://extensions` och ladda om Esplay.
 
 Version 0.3 har en isolerad inställningspanel, sparade tilläggsinställningar och verifierad samkörning med Esplay Enhancer 2.4.22. Se [kompatibilitetsrapporten](docs/KOMPATIBILITET-0.3.md) för testomfång och begränsningar.
 

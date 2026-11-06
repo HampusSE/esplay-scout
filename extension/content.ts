@@ -52,7 +52,7 @@ const css =
 
 :host{all:initial;font-family:Inter,system-ui,sans-serif;color:var(--text);color-scheme:dark}button{font:inherit}button:hover{background:var(--surface-hover)}
 
-.launcher{width:92px;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--accent);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:600}.launcher svg{width:20px;height:20px}
+.launcher{width:100%;height:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--accent);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:600}.launcher svg{width:20px;height:20px}
 
 .dialog{width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px;box-shadow:0 16px 60px #0008;animation:appear 150ms var(--ease)}
 
@@ -463,6 +463,8 @@ function openSettings() {
   dialog.addEventListener("close", () => dialog!.remove(), { once: true });
 }
 
+let railObserver: ResizeObserver | undefined, observedRail: Element | undefined;
+
 function positionLauncher() {
   if (!ui || !root) return;
   ui.style.visibility = "hidden";
@@ -485,48 +487,48 @@ function positionLauncher() {
     .map((e) => e.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0 && r.width < innerWidth * 0.95);
 
-  // Match the visible rank label, then find its bounded card rather than relying
-  // on Esplay's generated utility-class hierarchy or the account's rank value.
-  const rankLabel = Array.from(document.querySelectorAll("span,p,div")).find(
-    (e) =>
-      visible(e) &&
-      /^(nuvarande rank|current rank)$/i.test(e.textContent?.trim() || "") &&
-      !Array.from(e.children).some((child) =>
-        /^(nuvarande rank|current rank)$/i.test(
-          child.textContent?.trim() || "",
-        ),
-      ),
+  const rail = Array.from(document.querySelectorAll(".ee-rail-in")).find(
+    (e) => {
+      const r = e.getBoundingClientRect();
+      return r.width >= 32 && r.width <= 100 && r.height >= 32 && visible(e);
+    },
   );
-  let card = rankLabel?.parentElement;
-  while (card && card !== document.body) {
-    const r = card.getBoundingClientRect();
-    if (r.width >= 180 && r.width <= 500 && r.height >= 50 && r.height <= 160)
-      break;
-    card = card.parentElement;
+  if (rail !== observedRail) {
+    railObserver?.disconnect();
+    observedRail = rail;
+    if (rail) {
+      railObserver = new ResizeObserver(queuePosition);
+      railObserver.observe(rail);
+    }
   }
-  const rankRect =
-    card && card !== document.body ? card.getBoundingClientRect() : undefined;
-  if (rankRect) obstacles.push(rankRect);
-  const points: [number, number][] = rankRect
-    ? [[rankRect.left - 104, rankRect.top + (rankRect.height - 38) / 2]]
-    : [];
-  points.push([12, 12], [60, 12], [108, 12], [12, 60]);
-  for (let y = innerHeight - 50; y >= 60; y -= 48)
-    points.push([innerWidth - 104, y]);
-  for (let y = 60; y < innerHeight - 50; y += 48) points.push([12, y]);
+  const railRect = rail?.getBoundingClientRect();
+  const size = railRect?.width || 50;
+  ui.style.width = size + "px";
+  ui.style.height = size + "px";
+  // Same left column as Enhancer; without Enhancer use its observed top slot.
+  const points: [number, number][] = railRect
+    ? [[railRect.left, railRect.bottom + 8]]
+    : [
+        [64, 68],
+        [10, 68],
+      ];
+  for (let y = 68; y <= innerHeight - size - 8; y += size + 8)
+    points.push([railRect?.left ?? 64, y]);
+  for (let y = 68; y <= innerHeight - size - 8; y += size + 8)
+    points.push([10, y]);
 
   const chosen = points.find(
     ([x, y]) =>
       x >= 4 &&
-      x + 92 <= innerWidth - 4 &&
+      x + size <= innerWidth - 4 &&
       y >= 4 &&
-      y + 38 <= innerHeight - 4 &&
+      y + size <= innerHeight - 4 &&
       !obstacles.some(
         (r) =>
           x < r.right + 4 &&
-          x + 92 > r.left - 4 &&
+          x + size > r.left - 4 &&
           y < r.bottom + 4 &&
-          y + 38 > r.top - 4,
+          y + size > r.top - 4,
       ),
   );
 
@@ -550,7 +552,7 @@ function mount() {
   ui = element("div");
   ui.id = "esplay-scout-root";
   ui.style.cssText =
-    "all:initial;position:fixed;z-index:2147483000;display:block;width:92px;height:38px;font:14px/1.5 Inter,system-ui,sans-serif;color:#ececea;";
+    "all:initial;position:fixed;z-index:2147483000;display:block;width:50px;height:50px;font:14px/1.5 Inter,system-ui,sans-serif;color:#ececea;";
   root = ui.attachShadow({ mode: "open" });
   const style = element("style");
   style.textContent = css;
@@ -560,7 +562,7 @@ function mount() {
   button.setAttribute("aria-label", "Esplay Scout");
   button.setAttribute("aria-haspopup", "dialog");
   button.innerHTML =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>Scout</span>';
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
   button.onclick = openSettings;
   root.append(style, button);
   document.body.append(ui);
@@ -791,6 +793,9 @@ function startSite() {
 }
 window.addEventListener("pagehide", () => {
   clearInterval(navigation);
+  railObserver?.disconnect();
+  railObserver = undefined;
+  observedRail = undefined;
   siteObserver?.disconnect();
   siteObserver = undefined;
   window.removeEventListener("resize", queuePosition);

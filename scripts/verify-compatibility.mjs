@@ -82,6 +82,25 @@ for (const label of [
       .getByRole("dialog", { name: "Esplay Scout inställningar" })
       .waitFor();
     await page.getByRole("button", { name: "Stäng inställningar" }).click();
+    if (order.length > 1) {
+      await page.locator(".ee-rail-in").first().waitFor();
+      await page.waitForFunction(() => {
+        const rail = document
+            .querySelector(".ee-rail-in")
+            ?.getBoundingClientRect(),
+          scout = document
+            .querySelector("#esplay-scout-root")
+            ?.getBoundingClientRect();
+        return (
+          rail &&
+          scout &&
+          Math.abs(rail.left - scout.left) < 1 &&
+          Math.abs(rail.width - scout.width) < 1 &&
+          Math.abs(rail.bottom + 8 - scout.top) < 1
+        );
+      });
+    }
+    await page.waitForTimeout(300);
     await page.screenshot({ path: `test-results/homepage-${label}.png` });
     await page.goto(url, { waitUntil: "domcontentloaded" });
 
@@ -158,6 +177,7 @@ for (const label of [
 
     await page.getByRole("button", { name: "Stäng inställningar" }).click();
 
+    await page.waitForFunction(()=>document.querySelectorAll('.esplay-scout-inline').length===10);
     const geometry = await page.evaluate(() => {
       const hosts = [...document.querySelectorAll(".esplay-scout-inline")];
       const collisions = hosts.filter((h) => {

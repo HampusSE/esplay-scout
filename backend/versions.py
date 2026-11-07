@@ -1,6 +1,7 @@
 import hashlib,json
 from .maps import MAPS
 ANALYSIS_VERSION=1
+ANALYSIS_REVISION=1
 
 def geometry_version(map_name):
     geometry=MAPS.get(map_name,{})

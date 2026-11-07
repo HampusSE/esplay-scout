@@ -3,15 +3,22 @@ import hashlib,json,os,re,threading,time,urllib.request,urllib.error
 from collections import deque
 from datetime import datetime,timezone
 from urllib.parse import urlencode,urlparse
-from sqlalchemy import select
+from sqlalchemy import select,update
 from .database import SharedCacheRow,SharedIdentityRow,SyncOutboxRow,PipelineStateRow,MatchRow,ObservationRow,IdentityRow,ImportJobRow
 from .maps import MAPS
-from .versions import ANALYSIS_VERSION,geometry_version
+from .versions import ANALYSIS_VERSION,ANALYSIS_REVISION,geometry_version
 
 CONSENT_VERSION='scout-share-v1'
 class SharedSync:
- def __init__(self,sessions,transport=None):
-  self.sessions=sessions;self.url=os.getenv('SCOUT_SYNC_URL','').rstrip('/');self.token=os.getenv('SCOUT_SYNC_TOKEN','');self.rights=os.getenv('SCOUT_SYNC_RIGHTS_REFERENCE','');self.transport=transport
+ def __init__(self,sessions,transport=None,load_local_config=False):
+  from pathlib import Path
+  connection_path=Path(os.getenv('SCOUT_SYNC_CONNECTION_FILE','data/cloud/active-contributor.connection.json'))
+  connection={}
+  if load_local_config and connection_path.exists():
+   if connection_path.stat().st_size>4096:raise ValueError('Shared configuration is too large')
+   connection=json.loads(connection_path.read_text(encoding='utf-8'))
+   if connection.get('scope') not in ('read','write'):raise ValueError('Invalid shared membership')
+  self.sessions=sessions;self.url=(os.getenv('SCOUT_SYNC_URL') or connection.get('service_url','')).rstrip('/');self.token=os.getenv('SCOUT_SYNC_TOKEN') or connection.get('token','');self.rights=os.getenv('SCOUT_SYNC_RIGHTS_REFERENCE') or connection.get('rights_reference','');self.transport=transport
   if self.url and (urlparse(self.url).scheme!='https' or urlparse(self.url).username or urlparse(self.url).password):raise ValueError('Shared service requires an HTTPS URL without credentials')
   self.tasks=deque();self.pending=set();self.attempted={};self.negative_identities=set();self.lock=threading.Lock();self.stop=threading.Event();self.wake=threading.Event();self.thread=None;self.last_error=None;self.last_success=None
  @property
@@ -29,7 +36,7 @@ class SharedSync:
  def request(self,path,payload=None):
   if self.transport:return self.transport(path,payload)
   data=json.dumps(payload,ensure_ascii=False).encode() if payload is not None else None
-  request=urllib.request.Request(self.url+path,data=data,headers={'Authorization':'Bearer '+self.token,'Content-Type':'application/json'},method='POST' if payload is not None else 'GET')
+  request=urllib.request.Request(self.url+path,data=data,headers={'Authorization':'Bearer '+self.token,'Content-Type':'application/json','User-Agent':'ScoutHelper/0.5 (+https://esplay-scout-shared.seeberghampus.workers.dev)'},method='POST' if payload is not None else 'GET')
   # Redirects are deliberately rejected: a contributed dataset must not be sent to
   # an unexpected service, including during a hosting configuration change.
   class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -65,6 +72,7 @@ class SharedSync:
  def ingest(self,packet):
   # Independently validate server responses; no remote payload becomes executable
   # or a trusted map definition. The server cannot change local identity links.
+  if packet.get('analysis_revision',1)!=ANALYSIS_REVISION:raise ValueError('Unsupported analysis revision')
   if packet.get('analysis_version')!=ANALYSIS_VERSION or not re.fullmatch('[a-f0-9]{64}',packet.get('match_hash','')):raise ValueError('Invalid shared match')
   if packet.get('map') not in MAPS:raise ValueError('Unknown shared map')
   values=packet.get('observations',[])
@@ -95,7 +103,7 @@ class SharedSync:
   try:
    packet=self.request('/v1/matches/'+digest)
    if packet.get('match_hash')!=digest:raise ValueError('Shared hash mismatch')
-   if packet.get('geometry_version')!=geometry_version(packet.get('map')):return None
+   if not packet.get('reusable',True) or packet.get('geometry_version')!=geometry_version(packet.get('map')):return None
    self.ingest(packet);return packet
   except Exception:return None
  def refresh(self,player,map_name):
@@ -135,10 +143,21 @@ class SharedSync:
      values.append({k:o[k] for k in ('player_id','round','side','metric','value','x','y','z') if k in o})
    ids={r['player_id'] for r in values};links=db.scalars(select(IdentityRow).where(IdentityRow.player_id.in_(ids))).all()
    alias=next((a for a in db.scalars(select(ImportJobRow.match_id).where(ImportJobRow.result_id==mid)).all() if re.fullmatch(r'[A-Za-z0-9]{12}',a)),None)
+   if not alias:return None # Provider approval covers verified Esplay imports, not unrelated demo fixtures.
    geometry_hash=geometry_version(match.map)
-   return {'match_hash':match.source_id,'provider_id':alias,'analysis_version':ANALYSIS_VERSION,'map':match.map,'played_at':match.payload.get('played_at'),'geometry_version':geometry_hash,'observations':values,'identities':[{'esplay_id':i.esplay_id,'steam_id':i.player_id,'proof_hash':hashlib.sha256(i.source_url.encode()).hexdigest()} for i in links],'consent_version':CONSENT_VERSION,'rights_reference':self.rights}
+   return {'match_hash':match.source_id,'provider_id':alias,'analysis_version':ANALYSIS_VERSION,'analysis_revision':ANALYSIS_REVISION,'map':match.map,'played_at':match.payload.get('played_at'),'geometry_version':geometry_hash,'observations':values,'identities':[{'esplay_id':i.esplay_id,'steam_id':i.player_id,'proof_hash':hashlib.sha256(i.source_url.encode()).hexdigest()} for i in links],'consent_version':CONSENT_VERSION,'rights_reference':self.rights}
+ def enqueue(self,mid):
+  with self.sessions.begin() as db:
+   row=db.get(SyncOutboxRow,mid)
+   if row and row.status=='waiting_source':row.status='pending';row.reason=None
+  self.wake.set()
  def seed_outbox(self):
   with self.sessions.begin() as db:
+   marker=db.get(PipelineStateRow,'shared_analysis_revision')
+   if marker and marker.data.get('revision')!=ANALYSIS_REVISION:
+    db.execute(update(SyncOutboxRow).values(status='pending',reason=None,attempts=0,next_attempt=0))
+   if marker:marker.data={'revision':ANALYSIS_REVISION}
+   else:db.add(PipelineStateRow(key='shared_analysis_revision',data={'revision':ANALYSIS_REVISION}))
    known=set(db.scalars(select(SyncOutboxRow.match_id)).all())
    for mid in db.scalars(select(MatchRow.id).where(MatchRow.source=='demo')):
     if mid not in known:db.add(SyncOutboxRow(match_id=mid,status='pending',reason=None))
@@ -150,7 +169,10 @@ class SharedSync:
    mid=row.match_id
   try:
    packet=self.payload(mid)
-   if not packet or not packet['observations']:raise ValueError('No shareable observations')
+   if not packet or not packet['observations']:
+    with self.sessions.begin() as db:
+     r=db.get(SyncOutboxRow,mid);r.status='waiting_source';r.reason='verified_esplay_reference_required'
+    return
    # Recheck consent immediately before transmission, including a revoked opt-in.
    if not self.consent():return
    self.request('/v1/contributions',packet)

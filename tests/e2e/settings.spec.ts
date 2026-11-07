@@ -1,6 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { readFile } from "node:fs/promises";
-async function fixture(page: any) {
+async function fixture(page: any, accountId: number | null = 123) {
   let map = 5;
   await page.route("https://esplay.com/m/scout-settings", (r: any) =>
     r.fulfill({
@@ -16,7 +16,10 @@ async function fixture(page: any) {
       },
     }),
   );
-  await page.route("https://esplay.com/api/user/me*", r => { expect(r.request().method()).toBe("POST"); return r.fulfill({json:{id:123}}); });
+  await page.route("https://esplay.com/api/user/me*", (r) => {
+    expect(r.request().method()).toBe("POST");
+    return r.fulfill({status: accountId === null ? 401 : 200, json: {id: accountId}});
+  });
   await page.goto("https://esplay.com/m/scout-settings");
   await page.evaluate(() => {
     const w = window as any;
@@ -99,6 +102,7 @@ test("inställningar sparas, filtrerar lag och ger tillgänglig detaljvy", async
   await page.getByRole("button", { name: "Stäng spelarvy" }).click();
   await page.getByRole("button", { name: "Esplay Scout", exact: true }).click();
   const panel = page.getByRole("dialog");
+  await expect(panel).toHaveCSS("color", "rgb(236, 236, 234)");
   await expect(panel.locator('[name="ownTeam"]')).toHaveCount(0);
   await panel.locator('[name="teammates"]').uncheck();
   await expect(page.locator(".esplay-scout-inline")).toHaveCount(0);
@@ -251,4 +255,21 @@ test("startsidan dockar Scout under Enhancer och använder topposition utan Enha
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => (window as any).calls)).toEqual([]);
   await expect(page.locator("#esplay-scout-root")).toHaveCount(1);
+});
+
+test("okänt eget lag döljer inte tillgänglig scouting när ett lagfilter är valt", async ({
+  page,
+}) => {
+  await fixture(page, null);
+  await page.getByRole("button", { name: "Esplay Scout", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  await panel.locator('[name="teammates"]').uncheck();
+  await expect(page.locator(".esplay-scout-inline")).toContainText(
+    "Window vid 20 s",
+  );
+  await expect(page.locator(".esplay-scout-inline")).toContainText(
+    "Lag ej identifierat",
+  );
+  await panel.locator('[name="opponents"]').uncheck();
+  await expect(page.locator(".esplay-scout-inline")).toHaveCount(0);
 });

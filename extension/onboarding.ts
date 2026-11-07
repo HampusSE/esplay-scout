@@ -1,3 +1,4 @@
+import { CLOUD_ORIGIN } from "./cloud-service";
 import { normalize, steamIdentity } from "./settings";
 const base = "http://127.0.0.1:8000/api";
 let token: string | undefined;
@@ -98,7 +99,10 @@ document.getElementById("import")!.addEventListener("click", async () => {
 document.getElementById("finish")!.addEventListener("click", async () => {
   const value = steamIdentity(self.value);
   if (self.value.trim() && !value) {
-    text("done", "Ange SteamID64 eller en Steam-profillänk med /profiles/ och 17 siffror. Du kan också lämna fältet tomt.");
+    text(
+      "done",
+      "Ange SteamID64 eller en Steam-profillänk med /profiles/ och 17 siffror. Du kan också lämna fältet tomt.",
+    );
     return;
   }
   const saved = await chrome.storage.local.get("esplayScoutSettings");
@@ -124,3 +128,38 @@ document.getElementById("finish")!.addEventListener("click", async () => {
     );
   }
 });
+
+(document.getElementById("cloud-file") as HTMLInputElement).addEventListener(
+  "change",
+  async (event) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 4096) throw Error();
+      const c = JSON.parse(await file.text());
+      if (
+        !CLOUD_ORIGIN ||
+        c.scope !== "read" ||
+        c.service_url !== CLOUD_ORIGIN ||
+        !/^[A-Za-z0-9_-]{24,100}$/.test(c.token || "")
+      )
+        throw Error();
+      await chrome.storage.local.set({
+        scoutCloudConnection: {
+          service_url: CLOUD_ORIGIN,
+          token: c.token,
+          scope: "read",
+        },
+      });
+      text(
+        "cloud-state",
+        "Din personliga pilotanslutning är sparad. Öppna en match på Esplay.",
+      );
+    } catch {
+      text(
+        "cloud-state",
+        "Filen kunde inte användas. Kontrollera att den kommer från pilotens ansvariga och gäller denna tjänst.",
+      );
+    }
+  },
+);

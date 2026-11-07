@@ -40,7 +40,7 @@ class ImportQueue:
             for raw in opponents:
                 player=raw
                 if raw.startswith('esplay:'):
-                    link=db.get(IdentityRow,raw[7:]);player=link.player_id if link else None
+                    link=db.get(IdentityRow,raw[7:]);player=link.player_id if link else self.shared.identity(raw[7:]) if self.shared else None
                 if not player:missing.append(raw);continue
                 profiles=db.scalars(select(ProfileRow).where(ProfileRow.player_id==player,ProfileRow.map==map_name,ProfileRow.side==side)).all() if map_name else []
                 def fresh_enough(profile):
@@ -73,7 +73,7 @@ class ImportQueue:
                 values=dict(match_id=mid,map=ref.get('map'),played_at=ref.get('played_at'),status='waiting_file',priority=100 if ref.get('map')==map_name else 0,updated_at=now,players=list(opponents),reason='provider_permission_required',attempts=0,next_attempt=0)
                 created=db.execute(insert(Job).values(**values).on_conflict_do_nothing(index_elements=['match_id']))
                 if created.rowcount:queued.append(mid)
-        return {'opponents':opponents,'local_history':history,'history_source':'local_database','known_matches':len(known),'sufficient_players':sufficient,'unlinked_players':missing,'new_jobs':queued,'history_status':'permission_required','reason':'Automatisk Esplay-insamling kräver skriftligt tillstånd. Lokala filer analyseras automatiskt.','jobs':self.list(opponents)}
+        return {'opponents':opponents,'local_history':history,'history_source':'local_database','known_matches':len(known),'sufficient_players':sufficient,'unlinked_players':missing,'new_jobs':queued,'history_status':'not_implemented','reason':'Automatisk fjärrhämtning ingår ännu inte i piloten. Lokala filer analyseras automatiskt.','jobs':self.list(opponents)}
     def list(self,players=()):
         with self.sessions() as db:
             rows=db.scalars(select(Job).order_by(Job.priority.desc(),Job.played_at.desc(),Job.updated_at)).all()
@@ -170,6 +170,7 @@ class ImportQueue:
                 # A completed transaction may race with pause/cancel; retain its result
                 # so resume never repeats an already committed import.
                 row.status='complete';row.result_id=result['match']['id'];row.map=match.map;row.updated_at=self.clock();row.reason=None;row.artifact=None
+            if self.shared:self.shared.enqueue(result['match']['id'])
             artifact.unlink(missing_ok=True)
             log.info('Local import completed')
         except (OSError,RetryImport) as error:

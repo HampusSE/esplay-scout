@@ -1,3 +1,4 @@
+from .versions import ANALYSIS_REVISION
 from .profiles import rules_signature, profile_observations, materialize_profiles
 import hashlib, tempfile, os, secrets, hmac
 from contextlib import asynccontextmanager
@@ -18,7 +19,7 @@ from .parsers import parse_demo, DEMO_PARSER_VERSION
 from .maps import MAPS, resolve_map_key, public_maps, LOCAL_PACK_DIR
 
 def create_app(db_url=None):
-    app=FastAPI(title='Esplay Scout',version='0.4.0')
+    app=FastAPI(title='Scout för Esplay',version='0.5.0')
     sessions=database(db_url)
     app.state.sessions=sessions
     app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'],allow_methods=['GET','POST','DELETE'],allow_headers=['Content-Type'])
@@ -72,7 +73,7 @@ def create_app(db_url=None):
             if match.source=='demo':db.add(SyncOutboxRow(match_id=row.id,status='pending'))
             return {'status':'imported','match':listing(row)}
 
-    shared=SharedSync(sessions)
+    shared=SharedSync(sessions,load_local_config=db_url is None)
     app.state.shared_sync=shared
     queue=ImportQueue(sessions,save,folder=(Path(db_url.removeprefix('sqlite:///')).parent/'queue' if db_url and db_url.startswith('sqlite:///') else None))
     queue.shared=shared
@@ -82,7 +83,7 @@ def create_app(db_url=None):
         if db_url is None:
             from .storage_migrations import compact_legacy_storage
             compact_legacy_storage(sessions.kw['bind'],str(sessions.kw['bind'].url))
-            signature=hashlib.sha256(__import__('json').dumps({'analysis':'0.4.0','maps':{k:{a:m.get(a) for a in ('calibration','volumes','regions','callouts')} for k,m in MAPS.items()}},sort_keys=True).encode()).hexdigest()
+            signature=hashlib.sha256(__import__('json').dumps({'analysis':ANALYSIS_REVISION,'maps':{k:{a:m.get(a) for a in ('calibration','volumes','regions','callouts')} for k,m in MAPS.items()}},sort_keys=True).encode()).hexdigest()
             with sessions() as db:previous=db.get(PipelineStateRow,'analysis_signature');changed=not previous or previous.data.get('hash')!=signature
             if changed:
                 rebuild()
@@ -91,8 +92,11 @@ def create_app(db_url=None):
                     if previous:previous.data={'hash':signature}
                     else:db.add(PipelineStateRow(key='analysis_signature',data={'hash':signature}))
             queue.start();shared.start()
-        yield
-        queue.close();shared.close()
+        try:
+            yield
+        finally:
+            queue.close();shared.close()
+            sessions.kw['bind'].dispose()
     app.router.lifespan_context=lifespan
 
     class Reference(Strict):
@@ -125,7 +129,7 @@ def create_app(db_url=None):
         return queue.plan(plan.opponents,plan.map,plan.target,plan.refresh_old,plan.current_only,[r.model_dump() for r in plan.references],side=plan.side)
     @app.get('/api/pipeline')
     def pipeline_status():
-        return {'jobs':queue.list(),'options':queue.options(),'storage':queue.storage(),'provider':{'status':'permission_required','automatic_downloads':False,'terms':'https://esplay.com/terms','verified_at':'2026-11-06','quota_remaining':None}}
+        return {'jobs':queue.list(),'options':queue.options(),'storage':queue.storage(),'provider':{'status':'local_files','automatic_downloads':False,'terms':'https://esplay.com/terms','verified_at':'2026-11-06','quota_remaining':None}}
     class SharingConsent(Strict):
         accepted:bool
     @app.get('/api/pipeline/shared')
@@ -261,6 +265,27 @@ def create_app(db_url=None):
         try: return save(match)
         except IntegrityError: raise HTTPException(409,'Matchen importerades samtidigt. Uppdatera listan.')
 
+    def register_demo_reference(filename,result):
+        import re,time
+        stem=Path(filename or '').stem
+        if not re.fullmatch(r'[A-Za-z0-9]{12}',stem):return result
+        with sessions.begin() as db:
+            job=db.get(ImportJobRow,stem)
+            mid=result['match']['id']
+            if job and job.map and job.map!=result['match']['map']:
+                return {**result,'notice':'Filnamnets referens har en annan karta; ingen delningsreferens skapades.'}
+            if job and job.result_id not in (None,mid):
+                return {**result,'notice':'Filnamnets matchreferens är redan kopplad; ingen ny delningsreferens skapades.'}
+            if not job:
+                job=ImportJobRow(match_id=stem,map=result['match']['map'],status='complete',priority=0,updated_at=time.time(),result_id=mid,players=[],attempts=0,next_attempt=0)
+                db.add(job)
+            else:
+                job.result_id=mid
+                if job.status!='running':job.status='complete';job.reason=None;job.updated_at=time.time()
+        queue.cleanup()
+        shared.enqueue(mid)
+        return result
+
     @app.post('/api/import/demo')
     def import_demo(file:UploadFile=File(...)):
         if not (file.filename or '').lower().endswith('.dem'): raise HTTPException(422,'Välj en .dem-fil')
@@ -278,8 +303,8 @@ def create_app(db_url=None):
                 source_id=hashlib.file_digest(source,'sha256').hexdigest()
             with sessions() as db:
                 existing=db.scalar(select(MatchRow).where(MatchRow.source=='demo',MatchRow.source_id==source_id))
-                if existing and existing.payload.get('parser_version')==DEMO_PARSER_VERSION: return {'status':'duplicate','match':listing(existing)}
-            return save(parse_demo(path,source_id=source_id))
+                if existing and existing.payload.get('parser_version')==DEMO_PARSER_VERSION: return register_demo_reference(file.filename,{'status':'duplicate','match':listing(existing)})
+            return register_demo_reference(file.filename,save(parse_demo(path,source_id=source_id)))
         except HTTPException: raise
         except Exception as error:
             raise HTTPException(422,f'Demofilen kunde inte tolkas ({type(error).__name__}). Kontrollera filen och parserstödet.') from error
@@ -328,7 +353,8 @@ def create_app(db_url=None):
             p=db.get(PlayerRow,player_id)
             if not p and not remote:raise HTTPException(404,'Spelaren saknar analyserade matcher')
             cached=db.get(ProfileRow,(player_id,map,side))
-            if not shared.configured and cached and cached.data.get('rules')==rules_signature():return cached.data['profile']
+            if not shared.configured and cached and cached.data.get('rules')==rules_signature():
+                return {**cached.data['profile'],'player':{'id':p.id,'name':p.name}}
             values=[dict(o.data) for o,_ in profile_observations(db,player_id,map) if o.data['side']==side] if p else []
             aliases={source_id:mid for source_id,mid in db.execute(select(MatchRow.source_id,ImportJobRow.match_id).join(ImportJobRow,ImportJobRow.result_id==MatchRow.id)).all() if __import__('re').fullmatch(r'[A-Za-z0-9]{12}',mid)}
         for row in remote:

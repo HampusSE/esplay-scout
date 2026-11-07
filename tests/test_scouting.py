@@ -70,3 +70,13 @@ def test_batch_identity_survives_display_name_change_and_rejects_conflict(client
     assert client.get('/api/identities/batch?ids=456').json()=={'identities':{}}
     assert client.get('/api/identities/batch?ids=OldName').status_code==422
     assert client.get('/api/identities/batch?ids='+','.join(str(i) for i in range(21))).status_code==422
+
+
+def test_name_change_updates_cached_profile_on_another_map(client):
+ data=fixture();data['players'][0]['name']='OldName'
+ client.post('/api/import/json',json=data)
+ newer=fixture();newer['source_id']='new-name-other-map';newer['map']='de_other';newer['players'][0]['name']='NewName'
+ client.post('/api/import/json',json=newer)
+ old_map=client.get('/api/players/test-player/profile?map=de_test&side=ct').json()
+ assert old_map['player']['name']=='NewName'
+ assert old_map['metrics'][0]['matches']==1

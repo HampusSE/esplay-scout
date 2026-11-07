@@ -28,6 +28,11 @@ def test_two_installations_share_without_uploading_raw_demo_and_reuse_analysis(t
   sa=a.app.state.shared_sync;sb=b.app.state.shared_sync;sa.transport=sb.transport=service;sa.rights='synthetic-approval'
   d=synthetic_match(digest);assert a.post('/api/import/json',json=d).status_code==200
   a.post('/api/identities',json={'esplay_id':'123','player_id':d['players'][0]['id'],'source_url':'https://esplay.com/u/SyntheticVerifiedProfile'})
+  # Only verified Esplay references are eligible under this provider approval.
+  from backend.database import ImportJobRow
+  a.post('/api/pipeline/plan',json={'references':[{'match_id':'Synthetic123','map':'de_mirage'}]})
+  with a.app.state.sessions.begin() as db:
+   job=db.get(ImportJobRow,'Synthetic123');job.result_id=a.get('/api/matches').json()[0]['id'];job.status='complete'
   sa.publish_one();assert not service.matches # opt-in is mandatory
   sa.set_consent(True);sa.publish_one();assert len(service.matches)==1
   uploaded=next(iter(service.matches.values()));assert 'players' not in uploaded and 'raw_demo' not in uploaded and 'name' not in json.dumps(uploaded)
@@ -64,3 +69,52 @@ def test_shared_identity_expires_and_authoritative_revocation_clears_cache(tmp_p
  sync.refresh('esplay:123',None)
  with sync.sessions() as db:assert db.get(SharedIdentityRow,'123') is None
  assert '123' in sync.negative_identities
+
+
+def test_test_databases_do_not_load_operator_membership(tmp_path,monkeypatch):
+ from backend.shared_sync import SharedSync
+ for key in ('SCOUT_SYNC_URL','SCOUT_SYNC_TOKEN','SCOUT_SYNC_RIGHTS_REFERENCE'):monkeypatch.delenv(key,raising=False)
+ config=tmp_path/'operator.json';config.write_text(json.dumps({'service_url':'https://synthetic.example','token':'synthetic-private-membership','scope':'write'}))
+ monkeypatch.setenv('SCOUT_SYNC_CONNECTION_FILE',str(config))
+ app=create_app('sqlite:///'+str(tmp_path/'isolated.db'))
+ assert not app.state.shared_sync.configured
+ assert SharedSync(app.state.sessions,load_local_config=True).configured
+
+
+def test_demo_without_verified_provider_reference_is_not_shared(tmp_path):
+ from backend.database import SyncOutboxRow
+ with TestClient(create_app('sqlite:///'+str(tmp_path/'unverified.db'))) as c:
+  sync=c.app.state.shared_sync;service=SyntheticSharedService();sync.transport=service;sync.rights='synthetic-approval';sync.set_consent(True)
+  assert c.post('/api/import/json',json=synthetic_match('f'*64)).status_code==200
+  sync.publish_one();assert not service.matches
+  with sync.sessions() as db:assert db.get(SyncOutboxRow,1).status=='waiting_source'
+
+
+def test_direct_demo_import_records_reference_and_duplicate_does_not_reparse(client,monkeypatch):
+ from backend.schema import Match
+ from backend.database import ImportJobRow
+ calls=[]
+ def parser(path,source_id):
+  calls.append(source_id);return Match.model_validate(synthetic_match(source_id))
+ monkeypatch.setattr('backend.main.parse_demo',parser)
+ raw=b'PBDEMS2\0synthetic-import-fixture'
+ first=client.post('/api/import/demo',files={'file':('Synthetic123.dem',raw)})
+ assert first.status_code==200,first.text
+ second=client.post('/api/import/demo',files={'file':('Synthetic123.dem',raw)})
+ assert second.json()['status']=='duplicate' and len(calls)==1
+ with client.app.state.sessions() as db:assert db.get(ImportJobRow,'Synthetic123').result_id==first.json()['match']['id']
+ assert client.app.state.shared_sync.payload(first.json()['match']['id'])['provider_id']=='Synthetic123'
+
+
+def test_new_analysis_revision_requeues_sent_matches(client,monkeypatch):
+ from backend.database import SyncOutboxRow,PipelineStateRow
+ from backend.shared_sync import ANALYSIS_REVISION
+ client.post('/api/import/json',json=synthetic_match('c'*64))
+ with client.app.state.sessions.begin() as db:
+  row=db.get(SyncOutboxRow,1);row.status='sent'
+  db.add(PipelineStateRow(key='shared_analysis_revision',data={'revision':ANALYSIS_REVISION}))
+ monkeypatch.setattr('backend.shared_sync.ANALYSIS_REVISION',ANALYSIS_REVISION+1)
+ client.app.state.shared_sync.seed_outbox()
+ with client.app.state.sessions() as db:
+  assert db.get(SyncOutboxRow,1).status=='pending'
+  assert db.get(PipelineStateRow,'shared_analysis_revision').data['revision']==ANALYSIS_REVISION+1

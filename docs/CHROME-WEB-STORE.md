@@ -1,0 +1,46 @@
+# Chrome Web Store — 0.5.0
+
+## Färdigt underlag
+
+- Namn: **Scout för Esplay — fristående**.
+- Kort beskrivning: Kart- och sidspecifik CS2-scouting direkt i Esplays matchlobby. Fristående projekt, inte skapat av Esplay.
+- Enskilt ändamål: Visa tillgänglig, kart- och sidspecifik CS2-matchanalys under spelarnamnen i den aktuella Esplay-lobbyn.
+- Webbplats: https://esplay-scout-shared.seeberghampus.workers.dev/
+- Integritet: https://esplay-scout-shared.seeberghampus.workers.dev/privacy
+- Support och dataskydd: seeberghampus@gmail.com (operatörens uttryckligen valda offentliga kontakt).
+- ZIP: `release/esplay-scout-0.5.0.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
+- Ikoner: 16, 32, 48 och 128 px; egen vektorkälla i `extension/icons/source.svg`.
+- Skärmbilder: `release/store/01-lobby.png` och `02-settings.png`, 1280 × 800. Bilderna använder uttryckligt märkta demonstrationsdata, inga privata namn eller matcher.
+
+## Förslag till lång beskrivning
+
+Förbered nästa CS2-match med tillgänglig scouting direkt i Esplays matchlobby. Scout visar observationer för den valda kartan och CT/T-sidan, till exempel vanliga positioner vid bestämda tidpunkter och deltagande i första duellen.
+
+Sparat underlag kan visas före matchstart utan manuell omladdning. Saknas tillräckligt underlag visar Scout det tydligt. Verktyget gissar inte aggression, re-peek eller rotationer som analysen inte kan styrka.
+
+Denna version är en begränsad pilot. Delad scouting kräver personlig pilotåtkomst, men ingen lokal Python-tjänst. Import och analys av egna demofiler kräver den separata lokala hjälptjänsten. Automatisk fjärrhämtning av nya demos ingår ännu inte. Import och delning är frivilliga; installationsguiden kan slutföras utan tio demos.
+
+Scout är ett fristående projekt. Det är inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.
+
+## Behörigheternas ändamål
+
+- `storage`: lokala inställningar, aktivt delningsval och personlig läsåtkomst. Inga administratörs- eller skrivarhemligheter ingår i paketet.
+- `activeTab`: popupens kontroll av den aktiva Esplay-matchen och användarens manuella uppdatering.
+- Innehållsskript på `https://esplay.com/*`: scouting under spelarnamnen samt den uttryckligen önskade inställningsknappen på startsidan.
+- Värdåtkomst till den exakta Scout-tjänsten: läsa delade scoutingprofiler via HTTPS.
+- `http://127.0.0.1:8000/*`: kommunikation med den valfria lokala tjänsten för egen demoanalys.
+
+Ingen generell webbhistorik, lösenordsåtkomst, fjärrkörd kod, annonsfunktion eller åtkomst till samtliga webbplatser behövs. JavaScript är bundlat i paketet; servern levererar endast data.
+
+## Innan en uppladdning skickas för granskning
+
+1. Ägaren registrerar sitt eget Chrome Web Store-utvecklarkonto och hanterar eventuell registreringsavgift. Ingen butikspublicering eller betalning har gjorts i denna leverans.
+2. Fyll butikens aktuella integritetsformulär utifrån verkliga dataflöden: spel-/kontoidentifierare, matchinnehåll, endast relevant aktuell Esplay-sida och personlig autentiseringsinformation för pilotåtkomst. Markera inte att verktyget saknar användardata.
+3. Beskriv pilotbegränsning och hjälptjänst tydligt. Ge granskaren en separat, återkallningsbar **läsåtkomst** och testinstruktioner; skicka aldrig operatörens eller en bidragsgivares nyckel.
+4. Dokumentera operatörens rättsliga grund och intresseavvägning för andra spelares uppgifter före bred lansering. Esplays godkännande och importörens samtycke är separata frågor.
+5. Verifiera en riktig förmatchlobby med den publicerade kandidatversionen när en sådan finns. Fixtures och avslutade matcher ersätter inte detta kontrollfall.
+6. Börja med en begränsad/unlisted pilot och mät kostnad, svarstid och fel innan öppen distribution.
+
+Google avgör godkännande. Ett byggt och testat paket innebär inte att det är granskat eller godkänt av butiken.
+
+Källor: [förberedelser](https://developer.chrome.com/docs/webstore/prepare), [datapolicy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), [fjärrkod](https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code), [utvecklarkonto](https://developer.chrome.com/docs/webstore/register).

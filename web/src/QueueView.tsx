@@ -103,10 +103,10 @@ export function QueueView() {
       />
       <Panel>
         <p className="notice">
-          Automatisk hämtning från Esplay inväntar skriftligt tillstånd. Öppna
-          matchen och ladda ner filen inom ditt kontos gränser; välj sedan filen
-          här. Ingen Premium-data hämtas och inga nedladdningskvoter förbrukas
-          av den lokala kön.
+          Automatisk fjärrhämtning ingår ännu inte i piloten. Öppna matchen och
+          ladda ner filen inom ditt kontos gränser; välj sedan filen här. Ingen
+          Premium-data hämtas och inga nedladdningskvoter förbrukas av den
+          lokala kön.
         </p>
         <div className="filters">
           <input
@@ -226,18 +226,30 @@ export function QueueView() {
                     ? "Kontrollera att filen hör till matchen och har rätt karta."
                     : j.reason === "temporary"
                       ? "Tillfälligt problem. Försöker igen automatiskt."
-                      : j.reason==='shared_reuse'?'Analysen fanns redan i den gemensamma databasen.':j.reason==='recovered_after_restart'?'Återupptagen efter omstart.':j.reason==='worker_error'?'Ett tillfälligt analysproblem. Ett nytt försök planeras.':j.reason==='rate_limit'?'Inväntar nästa tillåtna försök.':j.reason}
+                      : j.reason === "shared_reuse"
+                        ? "Analysen fanns redan i den gemensamma databasen."
+                        : j.reason === "recovered_after_restart"
+                          ? "Återupptagen efter omstart."
+                          : j.reason === "worker_error"
+                            ? "Ett tillfälligt analysproblem. Ett nytt försök planeras."
+                            : j.reason === "rate_limit"
+                              ? "Inväntar nästa tillåtna försök."
+                              : j.reason}
               </p>
             )}
             <div className="actions">
-              {!j.match_id.startsWith("local-")&&<a
-                className="button button-secondary"
-                href={"https://esplay.com/m/" + encodeURIComponent(j.match_id)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Öppna match
-              </a>}
+              {!j.match_id.startsWith("local-") && (
+                <a
+                  className="button button-secondary"
+                  href={
+                    "https://esplay.com/m/" + encodeURIComponent(j.match_id)
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Öppna match
+                </a>
+              )}
               {j.status !== "complete" && (
                 <>
                   <input

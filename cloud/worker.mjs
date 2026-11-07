@@ -1,3 +1,5 @@
+import { metricCounts, lobbyProfiles } from "./profiles.mjs";
+import maps from "./maps.json" with { type: "json" };
 // Shared analytics API. Native demo parsing stays on the contributor's computer.
 const metrics = new Set([
   "position_0s",
@@ -34,6 +36,13 @@ export function validatePacket(p) {
     !/^((de|cs|ar)_[\w-]+|workshop:\d+)$/.test(p.map)
   )
     throw Error("Invalid packet");
+  if (
+    p.analysis_revision != null &&
+    (!Number.isInteger(p.analysis_revision) ||
+      p.analysis_revision < 1 ||
+      p.analysis_revision > 100000)
+  )
+    throw Error("Invalid analysis revision");
   if (p.provider_id != null && !/^[A-Za-z0-9_-]{4,100}$/.test(p.provider_id))
     throw Error("Invalid provider ID");
   if (
@@ -109,6 +118,7 @@ export function validatePacket(p) {
   if (identities.length > 64) throw Error("Too many identities");
   return {
     match_hash: p.match_hash,
+    analysis_revision: p.analysis_revision || 1,
     provider_id: p.provider_id || null,
     map: p.map,
     played_at: p.played_at || null,
@@ -132,10 +142,36 @@ export default {
   },
   async fetch(request, env) {
     const u = new URL(request.url);
+    if (
+      ["GET", "HEAD"].includes(request.method) &&
+      ["/", "/privacy", "/privacy.html"].includes(u.pathname) &&
+      env.ASSETS
+    ) {
+      const page = new URL(u);
+      const response = await env.ASSETS.fetch(new Request(page, request));
+      const headers = new Headers(response.headers);
+      headers.set(
+        "Content-Security-Policy",
+        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      );
+      return new Response(response.body, { status: response.status, headers });
+    }
     if (u.pathname === "/health")
       return json({
         status: "ok",
         sharing_enabled: env.SHARING_ALLOWED === "true",
+      });
+    if (
+      env.INGRESS_LIMIT &&
+      !(
+        await env.INGRESS_LIMIT.limit({
+          key: request.headers.get("CF-Connecting-IP") || "unknown",
+        })
+      ).success
+    )
+      return new Response(JSON.stringify({ error: "rate_limited" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "60" },
       });
     const token = request.headers
       .get("Authorization")
@@ -147,7 +183,37 @@ export default {
       .bind(await digest(token))
       .first();
     if (!member) return json({ error: "unauthorized" }, 401);
+    if (
+      env.MEMBER_LIMIT &&
+      !(await env.MEMBER_LIMIT.limit({ key: member.id })).success
+    )
+      return new Response(JSON.stringify({ error: "rate_limited" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "60" },
+      });
+    if (
+      !member.can_write &&
+      (u.pathname === "/v1/observations" ||
+        u.pathname.startsWith("/v1/matches/"))
+    )
+      return json({ error: "contributor_access_required" }, 403);
     try {
+      if (request.method === "GET" && u.pathname === "/v1/maps")
+        return json(maps);
+      if (request.method === "GET" && u.pathname === "/v1/scouting") {
+        const ids = [...new Set((u.searchParams.get("ids") || "").split(","))];
+        const map = u.searchParams.get("map"),
+          side = u.searchParams.get("side") || "ct";
+        if (
+          !ids.length ||
+          ids.length > 10 ||
+          ids.some((id) => !/^(esplay:\d{1,12}|\d{17})$/.test(id)) ||
+          !["ct", "t"].includes(side) ||
+          (map && !maps[map])
+        )
+          return json({ error: "invalid_query" }, 400);
+        return json(await lobbyProfiles(env.DB, ids, map, side));
+      }
       if (request.method === "GET" && u.pathname === "/v1/identities") {
         const ids = (u.searchParams.get("ids") || "").split(",");
         if (ids.length > 10 || ids.some((i) => !esplay.test(i)))
@@ -163,7 +229,7 @@ export default {
         const id = u.pathname.split("/").at(-1);
         if (!hash.test(id)) return json({ error: "invalid_id" }, 400);
         const row = await env.DB.prepare(
-          "SELECT * FROM matches WHERE id=? AND analysis_version=1",
+          "SELECT * FROM matches WHERE id=? AND analysis_version=1 AND julianday(created_at)>=julianday('now','-90 days') AND (played_at IS NULL OR julianday(played_at)>=julianday('now','-90 days'))",
         )
           .bind(id)
           .first();
@@ -175,6 +241,8 @@ export default {
           played_at: row.played_at,
           geometry_version: row.geometry_version,
           analysis_version: row.analysis_version,
+          analysis_revision: row.analysis_revision,
+          reusable: !row.restricted,
           observations: JSON.parse(row.observations),
         });
       }
@@ -184,7 +252,7 @@ export default {
         if (!steam.test(player || "") || !map || map.length > 80)
           return json({ error: "invalid_query" }, 400);
         const rows = await env.DB.prepare(
-          "SELECT m.id,m.provider_id,m.map,m.played_at,m.geometry_version,m.analysis_version,m.observations FROM match_players p JOIN matches m ON m.id=p.match_id WHERE p.player_id=? AND p.map=? AND m.analysis_version=1 ORDER BY m.played_at DESC,m.created_at DESC LIMIT 10",
+          "SELECT m.id,m.provider_id,m.map,m.played_at,m.geometry_version,m.analysis_version,m.analysis_revision,m.observations FROM match_players p JOIN matches m ON m.id=p.match_id WHERE p.player_id=? AND p.map=? AND m.analysis_version=1 AND julianday(m.created_at)>=julianday('now','-90 days') AND (m.played_at IS NULL OR julianday(m.played_at)>=julianday('now','-90 days')) ORDER BY m.played_at DESC,m.created_at DESC LIMIT 10",
         )
           .bind(player, map)
           .all();
@@ -235,6 +303,24 @@ export default {
         )
           return json({ error: "consent_or_rights_required" }, 403);
         const p = validatePacket(input);
+        const excluded = (
+          await env.DB.prepare(
+            `SELECT player_id FROM excluded_players WHERE player_id IN (${p.players.map(() => "?").join(",")})`,
+          )
+            .bind(...p.players)
+            .all()
+        ).results.map((row) => row.player_id);
+        const restricted = excluded.length > 0;
+        if (restricted) {
+          p.observations = p.observations.filter(
+            (row) => !excluded.includes(row.player_id),
+          );
+          p.identities = p.identities.filter(
+            (row) => !excluded.includes(row.steam_id),
+          );
+          p.players = p.players.filter((id) => !excluded.includes(id));
+          if (!p.players.length) return json({ status: "excluded" });
+        }
         for (const i of p.identities) {
           const known = await env.DB.prepare(
             "SELECT steam_id FROM identities WHERE esplay_id=?",
@@ -250,6 +336,78 @@ export default {
           .bind(p.match_hash, p.provider_id)
           .first();
         if (known) {
+          const revision = await env.DB.prepare(
+            "SELECT geometry_version,analysis_version,analysis_revision FROM matches WHERE id=?",
+          )
+            .bind(known.id)
+            .first();
+          if (p.analysis_revision < revision.analysis_revision)
+            return json({ error: "stale_analysis_revision" }, 409);
+          if (p.analysis_revision > revision.analysis_revision) {
+            if (known.id !== p.match_hash)
+              return json({ error: "provider_revision_conflict" }, 409);
+            const nonce = crypto.randomUUID();
+            const updates = [
+              env.DB.prepare(
+                "UPDATE matches SET analysis_revision=?,geometry_version=?,provider_id=COALESCE(provider_id,?),map=?,played_at=?,observations=?,uploaded_by=?,restricted=?,updated_at=CURRENT_TIMESTAMP,update_nonce=? WHERE id=? AND analysis_revision<?",
+              ).bind(
+                p.analysis_revision,
+                p.geometry_version,
+                p.provider_id,
+                p.map,
+                p.played_at,
+                JSON.stringify(p.observations),
+                member.id,
+                restricted ? 1 : 0,
+                nonce,
+                known.id,
+                p.analysis_revision,
+              ),
+              env.DB.prepare(
+                "DELETE FROM match_players WHERE match_id=? AND EXISTS(SELECT 1 FROM matches WHERE id=? AND update_nonce=?)",
+              ).bind(known.id, known.id, nonce),
+            ];
+            for (const id of p.players)
+              updates.push(
+                env.DB.prepare(
+                  "INSERT INTO match_players(match_id,player_id,map,metrics) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM matches WHERE id=? AND update_nonce=?)",
+                ).bind(
+                  known.id,
+                  id,
+                  p.map,
+                  JSON.stringify(metricCounts(p.observations, id)),
+                  known.id,
+                  nonce,
+                ),
+              );
+            for (const i of p.identities)
+              updates.push(
+                env.DB.prepare(
+                  "INSERT OR IGNORE INTO identities(esplay_id,steam_id,proof_hash,uploaded_by) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM matches WHERE id=? AND update_nonce=?)",
+                ).bind(
+                  i.esplay_id,
+                  i.steam_id,
+                  i.proof_hash,
+                  member.id,
+                  known.id,
+                  nonce,
+                ),
+              );
+            await env.DB.batch(updates);
+            const stored = await env.DB.prepare(
+              "SELECT update_nonce FROM matches WHERE id=?",
+            )
+              .bind(known.id)
+              .first();
+            return stored.update_nonce === nonce
+              ? json({ status: "updated", match_hash: known.id })
+              : json({ error: "concurrent_analysis_revision" }, 409);
+          }
+          if (
+            revision.geometry_version !== p.geometry_version ||
+            revision.analysis_version !== p.analysis_version
+          )
+            return json({ error: "analysis_revision_conflict" }, 409);
           const updates = p.identities.map((i) =>
             env.DB.prepare(
               "INSERT OR IGNORE INTO identities(esplay_id,steam_id,proof_hash,uploaded_by) VALUES(?,?,?,?)",
@@ -266,7 +424,7 @@ export default {
         }
         const queries = [
           env.DB.prepare(
-            "INSERT OR IGNORE INTO matches(id,provider_id,analysis_version,map,played_at,geometry_version,observations,uploaded_by) VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO matches(id,provider_id,analysis_version,map,played_at,geometry_version,observations,uploaded_by,restricted,analysis_revision) VALUES(?,?,?,?,?,?,?,?,?,?)",
           ).bind(
             p.match_hash,
             p.provider_id,
@@ -276,13 +434,20 @@ export default {
             p.geometry_version,
             JSON.stringify(p.observations),
             member.id,
+            restricted ? 1 : 0,
+            p.analysis_revision,
           ),
         ];
         for (const id of p.players)
           queries.push(
             env.DB.prepare(
-              "INSERT OR IGNORE INTO match_players(match_id,player_id,map) VALUES(?,?,?)",
-            ).bind(p.match_hash, id, p.map),
+              "INSERT OR IGNORE INTO match_players(match_id,player_id,map,metrics) VALUES(?,?,?,?)",
+            ).bind(
+              p.match_hash,
+              id,
+              p.map,
+              JSON.stringify(metricCounts(p.observations, id)),
+            ),
           );
         for (const i of p.identities)
           queries.push(

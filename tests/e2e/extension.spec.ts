@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './fixtures';
 import {readFile} from 'node:fs/promises';
 test('tilläggets sididentifiering med simulerat Chrome-API',async({page})=>{
  await page.route('https://esplay.com/m/synthetic-extension-test',route=>route.fulfill({contentType:'text/html',body:'<h1>Syntetiskt tilläggstest</h1><a href="https://steamcommunity.com/profiles/76561198000000001">Synlig testspelare</a><a style="display:none" href="https://steamcommunity.com/profiles/76561198000000002">Dold</a>'}));

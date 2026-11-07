@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { readFile } from "node:fs/promises";
 test("före matchstart visas sparad statistik efter kartval trots kontinuerliga DOM-ändringar", async ({
   page,

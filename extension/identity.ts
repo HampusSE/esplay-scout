@@ -16,21 +16,43 @@ export class SessionIdentity {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 4000);
       try {
-        const response = await fetch("/api/user/me", { method: "POST", body: new URLSearchParams({flags: "0"}), credentials: "same-origin", signal: controller.signal });
-        if (response.status === 401 || response.status === 403) { this.id = undefined; return; }
+        const response = await fetch("/api/user/me", {
+          method: "POST",
+          body: new URLSearchParams({ flags: "0" }),
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
+        if (response.status === 401 || response.status === 403) {
+          this.id = undefined;
+          return;
+        }
         if (!response.ok) return;
         const value = (await response.json()).id;
-        this.id = Number.isSafeInteger(value) && value > 0 ? String(value) : undefined;
-      } catch { /* A temporary outage must not suppress cached scouting. */ }
-      finally { clearTimeout(timeout); }
-    })().finally(() => { this.pending = undefined; });
+        this.id =
+          Number.isSafeInteger(value) && value > 0 ? String(value) : undefined;
+      } catch {
+        /* A temporary outage must not suppress cached scouting. */
+      } finally {
+        clearTimeout(timeout);
+      }
+    })().finally(() => {
+      this.pending = undefined;
+    });
     return this.pending;
   }
 }
 
-export function ownTeam(meta: Meta, settings: Settings, links: Record<string, string>, sessionId?: string) {
-  if (sessionId) return meta.users.find(user => String(user.id) === sessionId)?.team;
-  return meta.users.find(user => settings.selfSteamId
-    ? links[String(user.id)] === settings.selfSteamId
-    : String(user.id) === settings.selfId)?.team;
+export function ownTeam(
+  meta: Meta,
+  settings: Settings,
+  links: Record<string, string>,
+  sessionId?: string,
+) {
+  if (sessionId)
+    return meta.users.find((user) => String(user.id) === sessionId)?.team;
+  return meta.users.find((user) =>
+    settings.selfSteamId
+      ? links[String(user.id)] === settings.selfSteamId
+      : String(user.id) === settings.selfId,
+  )?.team;
 }

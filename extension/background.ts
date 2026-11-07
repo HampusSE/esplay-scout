@@ -1,10 +1,17 @@
+import { cloudConnection, cloudRead, clearCloudCache } from "./cloud-client";
 const base = "http://127.0.0.1:8000/api";
 let localToken: string | undefined;
+let localUnavailableUntil = 0;
 const requests = new Map<number, Set<AbortController>>();
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id ?? -1;
   if (message?.type === "onboarding") {
     void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
+    reply({ ok: true });
+    return;
+  }
+  if (message?.type === "clearScoutCache") {
+    clearCloudCache();
     reply({ ok: true });
     return;
   }
@@ -45,42 +52,80 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     path = "/scouting?" + query.toString();
   }
   if (message.type === "identities") {
-    if (!Array.isArray(message.ids) || !message.ids.length || message.ids.length > 20 ||
-        message.ids.some((id: unknown) => typeof id !== "string" || !/^\d{1,12}$/.test(id))) {
+    if (
+      !Array.isArray(message.ids) ||
+      !message.ids.length ||
+      message.ids.length > 20 ||
+      message.ids.some(
+        (id: unknown) => typeof id !== "string" || !/^\d{1,12}$/.test(id),
+      )
+    ) {
       reply({ ok: false });
       return;
     }
-    path = "/identities/batch?" + new URLSearchParams({ ids: message.ids.join(",") });
+    path =
+      "/identities/batch?" +
+      new URLSearchParams({ ids: message.ids.join(",") });
   }
   const controller = new AbortController(),
     group = requests.get(tab) || new Set<AbortController>();
   group.add(controller);
   requests.set(tab, group);
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), 7000);
   (async () => {
-    if (mutation && !localToken) {
-      const session = await fetch(base + "/extension/session", {
+    const configured = !!(await cloudConnection());
+    const readable = ["maps", "scout", "identities"].includes(message.type);
+    if (
+      !mutation &&
+      readable &&
+      Date.now() < localUnavailableUntil &&
+      configured
+    )
+      return cloudRead(message);
+    try {
+      if (mutation && !localToken) {
+        const session = await fetch(base + "/extension/session", {
+          credentials: "omit",
+          signal: controller.signal,
+        });
+        if (!session.ok) throw Error();
+        localToken = (await session.json()).token;
+      }
+      const response = await fetch(base + path, {
         credentials: "omit",
-        signal: controller.signal,
+        signal:
+          configured && readable ? AbortSignal.timeout(800) : controller.signal,
+        method: mutation ? "POST" : "GET",
+        headers: mutation
+          ? { "Content-Type": "application/json", "X-Scout-Token": localToken! }
+          : undefined,
+        body: mutation ? JSON.stringify(message.data) : undefined,
       });
-      if (!session.ok) throw Error();
-      localToken = (await session.json()).token;
-    }
-    const response = await fetch(base + path, {
-      credentials: "omit",
-      signal: controller.signal,
-      method: mutation ? "POST" : "GET",
-      headers: mutation
-        ? { "Content-Type": "application/json", "X-Scout-Token": localToken! }
-        : undefined,
-      body: mutation ? JSON.stringify(message.data) : undefined,
-    });
-    if (response.status === 403) localToken = undefined;
-    return response;
-  })()
-    .then(async (response) => {
+      if (response.status === 403) localToken = undefined;
       if (!response.ok) throw Error();
-      reply({ ok: true, data: await response.json() });
+      const value = await response.json();
+      if (
+        configured &&
+        message.type === "scout" &&
+        ["missing", "pending"].includes(value.status)
+      ) {
+        try {
+          return await cloudRead(message);
+        } catch {
+          return value;
+        }
+      }
+      return value;
+    } catch (error) {
+      if (!readable || mutation || !configured || controller.signal.aborted)
+        throw error;
+      localUnavailableUntil = Date.now() + 15000;
+      return cloudRead(message);
+    }
+  })()
+    .then((data) => {
+      if (controller.signal.aborted) reply({ ok: false });
+      else reply({ ok: true, data });
     })
     .catch(() => reply({ ok: false }))
     .finally(() => {

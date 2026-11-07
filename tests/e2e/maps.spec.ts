@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './fixtures';
 test('kartbibliotek visar lokala radarbilder och växlar namn',async({page,request})=>{
  const maps=await (await request.get('/api/maps')).json();
  expect(Object.keys(maps)).toHaveLength(51);

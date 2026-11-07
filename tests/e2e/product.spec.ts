@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './fixtures';
 test('inga tekniska positionsnamn på desktop eller mobil',async({page,request})=>{
  const players=await (await request.get('/api/players')).json();
  for(const width of [1440,390]){

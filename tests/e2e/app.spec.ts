@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './fixtures';
 test('verklig demoimport visas som spelarprofil',async({page,request})=>{
  const demo=process.env.SCOUT_TEST_DEMO;
  test.skip(!demo,'Kräver legitimt lokalt demoprov');

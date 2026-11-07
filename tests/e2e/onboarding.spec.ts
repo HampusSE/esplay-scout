@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { readFile } from "node:fs/promises";
 test("installationsguiden kan slutföras utan tio demos och kräver aktivt samtycke", async ({
   page,
@@ -50,4 +50,13 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
   await page.locator("#share").check();
   await page.getByRole("button", { name: "Spara och kom igång" }).click();
   await expect.poll(() => consent.accepted).toBe(true);
+  const connection={service_url:'https://esplay-scout-shared.seeberghampus.workers.dev',token:'synthetic-reader-token-for-test',scope:'write'};
+  await page.getByLabel('Personlig anslutningsfil').setInputFiles({name:'connection.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(connection))});
+  await expect(page.locator('#cloud-state')).toContainText('Filen kunde inte användas');
+  expect(await page.evaluate(()=>(window as any).saved.scoutCloudConnection)).toBeUndefined();
+  connection.scope='read';
+  await page.getByLabel('Personlig anslutningsfil').setInputFiles({name:'reader.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(connection))});
+  await expect(page.locator('#cloud-state')).toContainText('Din personliga pilotanslutning är sparad');
+  expect(await page.evaluate(()=>(window as any).saved.scoutCloudConnection.scope)).toBe('read');
+
 });

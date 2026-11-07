@@ -45,9 +45,21 @@ try {
       esplayScoutSettings: { selfId: String(id), automatic: true },
     });
   }, self.id);
-  await page.waitForFunction(
-    () => {const links=[...document.querySelectorAll('div.truncate.pl-1.py-1 a.truncate[href^="/u/"]')].filter(a=>a.textContent?.trim());return links.length>=10&&links.every(a=>a.closest('div.truncate.pl-1.py-1')?.querySelector('.esplay-scout-inline'));},
-  );
+  await page.waitForFunction(() => {
+    const links = [
+      ...document.querySelectorAll(
+        'div.truncate.pl-1.py-1 a.truncate[href^="/u/"]',
+      ),
+    ].filter((a) => a.textContent?.trim());
+    return (
+      links.length >= 10 &&
+      links.every((a) =>
+        a
+          .closest("div.truncate.pl-1.py-1")
+          ?.querySelector(".esplay-scout-inline"),
+      )
+    );
+  });
   const deadline = Date.now() + 15000;
   while (!requests.length && Date.now() < deadline)
     await new Promise((r) => setTimeout(r, 100));
@@ -83,7 +95,7 @@ try {
   console.log(
     JSON.stringify({
       installed: true,
-      unfinishedMatch:meta.completed==null,
+      unfinishedMatch: meta.completed == null,
       opponents: requests[0].opponents.length,
       automaticPlan: true,
       protectedWrite: true,

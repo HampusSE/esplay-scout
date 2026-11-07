@@ -1,21 +1,28 @@
 {
   "manifest_version": 3,
-  "name": "Esplay Scout",
-  "version": "0.4.1",
-  "description": "Scouting direkt under spelarnamnen på Esplay.",
+  "name": "Scout för Esplay — fristående",
+  "version": "0.5.0",
+  "description": "Kart- och sidspecifik CS2-scouting direkt i Esplays matchlobby. Fristående projekt, inte skapat av Esplay.",
   "permissions": [
     "activeTab",
     "storage"
   ],
   "host_permissions": [
-    "http://127.0.0.1:8000/*"
+    "http://127.0.0.1:8000/*",
+    "https://esplay-scout-shared.seeberghampus.workers.dev/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Esplay Scout"
+    "default_title": "Esplay Scout",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {
@@ -27,5 +34,16 @@
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "homepage_url": "https://esplay-scout-shared.seeberghampus.workers.dev/",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none';"
+  }
 }

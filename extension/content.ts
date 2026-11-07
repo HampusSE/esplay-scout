@@ -19,7 +19,7 @@ type Metric = {
 type Scout = {
   status: string;
   text: string;
-  reason?:string;
+  reason?: string;
   freshness?: string;
   notice?: string;
   matches?: number;
@@ -37,7 +37,8 @@ let settings: Settings = { ...defaults },
 let maps: Record<string, { esplay_id: number; name: string }> = {};
 
 const identities: Record<string, string> = {};
-let identityLookupKey = "", identityLookupAt = 0;
+let identityLookupKey = "",
+  identityLookupAt = 0;
 
 const cache = new Map<string, { at: number; data: Scout }>();
 
@@ -61,7 +62,7 @@ const css =
 
 .launcher{width:100%;height:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--accent);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:600}.launcher svg{width:20px;height:20px}
 
-.dialog{width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px;box-shadow:0 16px 60px #0008;animation:appear 150ms var(--ease)}
+.dialog{color:var(--text);color-scheme:dark;width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px;box-shadow:0 16px 60px #0008;animation:appear 150ms var(--ease)}
 
 .dialog::backdrop{background:#0006}.header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}h2{font-size:18px;margin:0}h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin:22px 0 10px}p{font-size:12px;color:var(--muted)}label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;padding:8px 0}select{max-width:155px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}input{appearance:none;flex-shrink:0;width:28px;height:16px;border:1px solid var(--subtle);border-radius:10px;background:var(--bg);position:relative;cursor:pointer}input::after{content:'';position:absolute;left:3px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--muted);transition:transform 140ms var(--ease)}input:checked{background:var(--accent);border-color:var(--accent)}input:checked::after{background:var(--accent-text);transform:translateX(12px)}button.close{padding:4px 9px;border-radius:6px;font-size:20px}.actions{display:flex;flex-wrap:wrap;gap:8px}.actions button{font-size:12px}.status{border-top:1px solid var(--line);margin-top:18px;padding-top:10px}dl{font-size:12px}dt{color:var(--muted);margin-top:12px}dd{margin:3px 0;color:var(--text)}@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 
@@ -182,7 +183,13 @@ function detail(result: Scout, map: string | undefined) {
     element("p", result.text),
   );
 
-  if(result.reason==='identity_unlinked')dialog.append(element('p','Esplay-ID:t saknar ännu en verifierad koppling till demofilernas Steam-ID. Koppla profilen i dashboarden eller hämta kopplingen från en godkänd delad databas.'));
+  if (result.reason === "identity_unlinked")
+    dialog.append(
+      element(
+        "p",
+        "Esplay-ID:t saknar ännu en verifierad koppling till demofilernas Steam-ID. Koppla profilen i dashboarden eller hämta kopplingen från en godkänd delad databas.",
+      ),
+    );
   const dl = element("dl");
   for (const metric of result.metrics || []) {
     dl.append(
@@ -279,8 +286,7 @@ function place(
   map: string | undefined,
 ) {
   const row = anchor.closest<HTMLElement>("div.truncate.pl-1.py-1");
-  const container =
-    anchor.parentElement?.parentElement;
+  const container = anchor.parentElement?.parentElement;
   if (!container || !row) return;
 
   let host = row.querySelector<HTMLElement>(".esplay-scout-inline");
@@ -304,10 +310,18 @@ function place(
   }
 
   const compact =
-    settings.layout === "compact" || enhancer() || container.getBoundingClientRect().width < 300;
+    settings.layout === "compact" ||
+    enhancer() ||
+    container.getBoundingClientRect().width < 300;
 
   const tags = settings.tags
-    ? (result.tags?.length ? result.tags : (result.reason==='identity_unlinked'?'Steam-koppling saknas':result.text).split(" · "))
+    ? (result.tags?.length
+        ? result.tags
+        : (result.reason === "identity_unlinked"
+            ? "Steam-koppling saknas"
+            : result.text
+          ).split(" · ")
+      )
         .slice(0, Math.min(Number(settings.maxTags), compact ? 2 : 3))
         .join(" · ")
     : "Scouting";
@@ -366,7 +380,7 @@ function openSettings() {
   if (!root) return;
   showSettings(root, {
     settings: () => settings,
-    apply: next => {
+    apply: (next) => {
       settings = normalize(next);
       generation++;
       controller?.abort();
@@ -374,7 +388,11 @@ function openSettings() {
     },
     refresh: schedule,
     clearRows,
-    clearCache: () => { cache.clear(); lastMetadata = 0; },
+    clearCache: () => {
+      cache.clear();
+      lastMetadata = 0;
+      void send({ type: "clearScoutCache" }).catch(() => {});
+    },
     status: () => connection + " · " + updated,
     pipeline: () => pipelineText,
     onboarding: () => send({ type: "onboarding" }),
@@ -493,7 +511,9 @@ let refreshRunning = false,
   refreshAgain = false,
   forceAgain = false;
 function selectedMap(meta: Meta) {
-  return Object.entries(maps).find(([, map]) => map.esplay_id === meta.map_id)?.[0];
+  return Object.entries(maps).find(
+    ([, map]) => map.esplay_id === meta.map_id,
+  )?.[0];
 }
 async function refresh(force = false) {
   const key = location.pathname + "|" + JSON.stringify(settings);
@@ -566,7 +586,8 @@ async function refresh(force = false) {
       }
 
       void sessionIdentity.refresh().then(() => {
-        if (location.pathname === path && metadata && ownTeamFor(metadata)) void updatePipeline(metadata, selectedMap(metadata));
+        if (location.pathname === path && metadata && ownTeamFor(metadata))
+          void updatePipeline(metadata, selectedMap(metadata));
       });
       const meta = metadata!;
       const selected = selectedMap(meta);
@@ -574,15 +595,29 @@ async function refresh(force = false) {
       // Identity lookup never delays cached scouting. Legacy IDs migrate when
       // a verified mapping exists; new links are retried without a page reload.
       if (settings.selfSteamId || settings.selfId) {
-        const ids = meta.users.filter(u => Number.isSafeInteger(u.id)).slice(0, 20).map(u => String(u.id));
+        const ids = meta.users
+          .filter((u) => Number.isSafeInteger(u.id))
+          .slice(0, 20)
+          .map((u) => String(u.id));
         const key = ids.join(",");
-        if (ids.length && (key !== identityLookupKey || Date.now() - identityLookupAt > 3000)) {
+        if (
+          ids.length &&
+          (key !== identityLookupKey || Date.now() - identityLookupAt > 3000)
+        ) {
           identityLookupKey = key;
           identityLookupAt = Date.now();
           void (async () => {
             try {
-              const result = await send<{ identities: Record<string, string> }>({ type: "identities", ids });
-              if (location.pathname !== path || identityLookupKey !== key || !result.identities || typeof result.identities !== "object") return;
+              const result = await send<{ identities: Record<string, string> }>(
+                { type: "identities", ids },
+              );
+              if (
+                location.pathname !== path ||
+                identityLookupKey !== key ||
+                !result.identities ||
+                typeof result.identities !== "object"
+              )
+                return;
               const previousTeam = ownTeamFor(meta);
               for (const id of ids) {
                 const raw = result.identities[id];
@@ -590,12 +625,24 @@ async function refresh(force = false) {
                 if (steam) identities[id] = steam;
                 else delete identities[id];
               }
-              if (!settings.selfSteamId && settings.selfId && identities[settings.selfId]) {
-                settings = normalize({ ...settings, selfSteamId: identities[settings.selfId], selfId: "" });
-                await chrome.storage?.local.set({ esplayScoutSettings: settings });
+              if (
+                !settings.selfSteamId &&
+                settings.selfId &&
+                identities[settings.selfId]
+              ) {
+                settings = normalize({
+                  ...settings,
+                  selfSteamId: identities[settings.selfId],
+                  selfId: "",
+                });
+                await chrome.storage?.local.set({
+                  esplayScoutSettings: settings,
+                });
               }
               if (previousTeam !== ownTeamFor(meta)) schedule();
-            } catch { /* Cached scouting stays available while lookup is offline. */ }
+            } catch {
+              /* Cached scouting stays available while lookup is offline. */
+            }
           })();
         }
       }
@@ -626,7 +673,7 @@ async function refresh(force = false) {
           if (
             (own === true && !settings.teammates) ||
             (own === false && !settings.opponents) ||
-            (own === null && (!settings.teammates || !settings.opponents))
+            (own === null && !settings.teammates && !settings.opponents)
           ) {
             anchor
               .closest("div.truncate.pl-1.py-1")
@@ -650,7 +697,16 @@ async function refresh(force = false) {
               anchor.isConnected &&
               location.pathname === path
             )
-              place(anchor, displayData, selected);
+              place(
+                anchor,
+                own === null && (!settings.teammates || !settings.opponents)
+                  ? {
+                      ...displayData,
+                      notice: displayData.notice || "Lag ej identifierat",
+                    }
+                  : displayData,
+                selected,
+              );
           } catch {
             setStatus(false);
             if (epoch === generation && anchor.isConnected) {

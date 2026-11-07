@@ -122,8 +122,13 @@ for (const label of [
         "Expected controlled startup order: " + label + " got " + startupOrder,
       );
 
-    if ((await page.locator(".esplay-scout-inline").count()) !== 10)
-      throw Error(label + ": expected ten players");
+    await page.waitForFunction(() => {
+      const anchors=[...document.querySelectorAll('div.truncate.pl-1.py-1 a.truncate[href^="/u/"]')].filter(a=>a.textContent?.trim() && a.getClientRects().length);
+      return anchors.length>=10 && anchors.every(a=>a.closest('div.truncate.pl-1.py-1')?.querySelector('.esplay-scout-inline'));
+    },{},{timeout:20000});
+    const visiblePlayers=await page.locator('div.truncate.pl-1.py-1 a.truncate[href^="/u/"]').filter({visible:true}).count();
+    const inlineRows=await page.locator('.esplay-scout-inline').count();
+    if(inlineRows!==visiblePlayers)throw Error(label+": roster rows="+visiblePlayers+", scouting rows="+inlineRows);
 
     if (
       await page
@@ -177,7 +182,9 @@ for (const label of [
 
     await page.getByRole("button", { name: "Stäng inställningar" }).click();
 
-    await page.waitForFunction(()=>document.querySelectorAll('.esplay-scout-inline').length===10);
+    await page.waitForFunction(
+      () => document.querySelectorAll(".esplay-scout-inline").length === 10,
+    );
     const geometry = await page.evaluate(() => {
       const hosts = [...document.querySelectorAll(".esplay-scout-inline")];
       const collisions = hosts.filter((h) => {

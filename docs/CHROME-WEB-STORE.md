@@ -1,5 +1,16 @@
 # Chrome Web Store — 0.5.0
 
+## Utkast hos Google, 7 november 2026
+
+- Tilläggs-ID: `okngemnndlpkadnfofopdlakniilfoef`.
+- Utgivarnamn: Seeberg. Offentlig kontaktadress verifierad; butikens supportfunktion aktiverad.
+- Version 0.5.0 uppladdad med svensk beskrivning, spelkategori, ikon och två demonstrationsbilder.
+- Distribution sparad som kostnadsfri och olistad: åtkomst via länk, ingen öppen butikssökning.
+- Integritetsformuläret anger kontoidentifierare, autentiseringsuppgifter för Scout, IP-adress, relevant aktuell Esplay-sida och webbplatsinnehåll. Ingen fjärrkod används.
+- Separat återkallningsbar läsmedlem för Google förberedd. Nyckeln får endast anges i det konfidentiella granskningsformuläret efter operatörens godkännande; aldrig i publik butikstext eller Git.
+- Utkastet är ännu inte inskickat. Slutligt dataintygande och granskarens åtkomst återstår.
+- Senaste kodkontrollen på GitHub passerade för `6847b87`.
+
 ## Färdigt underlag
 
 - Namn: **Scout för Esplay — fristående**.

@@ -31,7 +31,7 @@ Förmatchvisning, kartval utan siduppdatering och fortsatt visning medan nya imp
 
 Automatisk fjärrhämtning av nya Esplay-demos ingår ännu inte i piloten. Vanliga auktoriserade nedladdningar och den bevakade importmappen fungerar. Tio-matchersintroduktionen är frivillig och kräver tillgängliga filer; installationen låses inte av saknade demos. En ny molnanvändare behöver en personlig läsanslutning från operatören.
 
-Chrome Web Store-publicering, utvecklarkonto och eventuell avgift återstår. Inför bred lansering behövs dokumenterad grund för delning av andra spelares uppgifter, riktig förmatchkontroll och en begränsad belastningspilot. Ingen butikspublicering, betalning eller betalplan har aktiverats här.
+Operatören slutförde Chrome Web Store-kontot och kontaktverifieringen. Version 0.5.0 skickades därefter in efter uttryckligt godkännande av dataintygandena och granskarens separata läsåtkomst. Google visar Pending review; automatisk publicering som kostnadsfri, olistad pilot är vald. Inför bred lansering behövs dokumenterad grund för delning av andra spelares uppgifter, riktig förmatchkontroll och en begränsad belastningspilot. Tillägget är ännu inte godkänt eller publicerat av Google. Ingen betalplan har aktiverats för Scout-tjänstens drift.
 
 Ladda om det befintliga tillägget i Brave och därefter Esplay för att ta den nya versionen i bruk. Läsanslutningen kan importeras i introduktionen under Profil och delning. Skrivaranslutningen ska stanna i den lokala hjälptjänsten.
 

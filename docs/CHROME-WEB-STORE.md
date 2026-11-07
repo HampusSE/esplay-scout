@@ -1,14 +1,15 @@
 # Chrome Web Store — 0.5.0
 
-## Utkast hos Google, 7 november 2026
+## Inskickat till Google, 7 november 2026
 
 - Tilläggs-ID: `okngemnndlpkadnfofopdlakniilfoef`.
 - Utgivarnamn: Seeberg. Offentlig kontaktadress verifierad; butikens supportfunktion aktiverad.
 - Version 0.5.0 uppladdad med svensk beskrivning, spelkategori, ikon och två demonstrationsbilder.
 - Distribution sparad som kostnadsfri och olistad: åtkomst via länk, ingen öppen butikssökning.
 - Integritetsformuläret anger kontoidentifierare, autentiseringsuppgifter för Scout, IP-adress, relevant aktuell Esplay-sida och webbplatsinnehåll. Ingen fjärrkod används.
-- Separat återkallningsbar läsmedlem för Google förberedd. Nyckeln får endast anges i det konfidentiella granskningsformuläret efter operatörens godkännande; aldrig i publik butikstext eller Git.
-- Utkastet är ännu inte inskickat. Slutligt dataintygande och granskarens åtkomst återstår.
+- Separat återkallningsbar läsmedlem för Google aktiverad. Operatören godkände uttryckligen att läsnyckeln anges i Googles konfidentiella testformulär. Ingen skrivrätt, operatörsnyckel eller publik nyckel ingår.
+- Operatören godkände de tre dataintygandena och inskickningen. Google bekräftade mottagandet med status **Pending review**. Automatisk publicering efter godkännande är vald; distributionen förblir kostnadsfri och olistad.
+- [Utvecklarkonsolens status](https://chrome.google.com/webstore/devconsole/c7980349-f4f1-43fe-954a-f86f9a4b31c2/okngemnndlpkadnfofopdlakniilfoef/edit/status). Inskickning innebär inte att Google godkänt produkten.
 - Senaste kodkontrollen på GitHub passerade för `6847b87`.
 
 ## Färdigt underlag
@@ -45,7 +46,7 @@ Ingen generell webbhistorik, lösenordsåtkomst, fjärrkörd kod, annonsfunktion
 
 ## Innan en uppladdning skickas för granskning
 
-1. Ägaren registrerar sitt eget Chrome Web Store-utvecklarkonto och hanterar eventuell registreringsavgift. Ingen butikspublicering eller betalning har gjorts i denna leverans.
+1. Ägaren har slutfört kontoregistrering, kontodeklaration och kontaktverifiering hos Google. Hantera framtida kontokrav direkt i Google-kontot.
 2. Fyll butikens aktuella integritetsformulär utifrån verkliga dataflöden: spel-/kontoidentifierare, matchinnehåll, endast relevant aktuell Esplay-sida och personlig autentiseringsinformation för pilotåtkomst. Markera inte att verktyget saknar användardata.
 3. Beskriv pilotbegränsning och hjälptjänst tydligt. Ge granskaren en separat, återkallningsbar **läsåtkomst** och testinstruktioner; skicka aldrig operatörens eller en bidragsgivares nyckel.
 4. Dokumentera operatörens rättsliga grund och intresseavvägning för andra spelares uppgifter före bred lansering. Esplays godkännande och importörens samtycke är separata frågor.

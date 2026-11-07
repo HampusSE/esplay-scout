@@ -1,6 +1,6 @@
 # Scout för Esplay
 
-Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.5.0.
+Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.5.1.
 
 ## Vad som fungerar
 

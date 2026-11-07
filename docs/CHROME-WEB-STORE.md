@@ -1,4 +1,4 @@
-# Chrome Web Store — 0.5.0
+# Chrome Web Store — 0.5.1
 
 ## Inskickat till Google, 7 november 2026
 
@@ -12,15 +12,19 @@
 - [Utvecklarkonsolens status](https://chrome.google.com/webstore/devconsole/c7980349-f4f1-43fe-954a-f86f9a4b31c2/okngemnndlpkadnfofopdlakniilfoef/edit/status). Inskickning innebär inte att Google godkänt produkten.
 - Senaste kodkontrollen på GitHub passerade för `6847b87`.
 
+## Titeljustering 0.5.1
+
+Titeln ändrades på operatörens begäran till exakt **Scout för Esplay**. Paketjämförelse bekräftar att endast manifestets namn och version ändrats. Det tidigare granskningsärendet återfördes till utkast för paketbyte och version 0.5.1 skickades därefter in med samma automatiska publicering som olistad pilot.
+
 ## Färdigt underlag
 
-- Namn: **Scout för Esplay — fristående**.
+- Namn: **Scout för Esplay**.
 - Kort beskrivning: Kart- och sidspecifik CS2-scouting direkt i Esplays matchlobby. Fristående projekt, inte skapat av Esplay.
 - Enskilt ändamål: Visa tillgänglig, kart- och sidspecifik CS2-matchanalys under spelarnamnen i den aktuella Esplay-lobbyn.
 - Webbplats: https://esplay-scout-shared.seeberghampus.workers.dev/
 - Integritet: https://esplay-scout-shared.seeberghampus.workers.dev/privacy
 - Support och dataskydd: seeberghampus@gmail.com (operatörens uttryckligen valda offentliga kontakt).
-- ZIP: `release/esplay-scout-0.5.0.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
+- ZIP: `release/esplay-scout-0.5.1.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
 - Ikoner: 16, 32, 48 och 128 px; egen vektorkälla i `extension/icons/source.svg`.
 - Skärmbilder: `release/store/01-lobby.png` och `02-settings.png`, 1280 × 800. Bilderna använder uttryckligt märkta demonstrationsdata, inga privata namn eller matcher.
 

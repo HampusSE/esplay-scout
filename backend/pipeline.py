@@ -124,6 +124,8 @@ class ImportQueue:
     def claim(self):
         if self.options()['paused']:return None
         with self.sessions.begin() as db:
+            # Lock before selecting so concurrent workers take different queued jobs.
+            db.connection().exec_driver_sql('BEGIN IMMEDIATE')
             row=db.scalar(select(Job).where(Job.status.in_(['queued','retry']),Job.next_attempt<=self.clock()).order_by(Job.priority.desc(),Job.played_at.desc(),Job.updated_at))
             if not row:return None
             claimed=db.execute(update(Job).where(Job.match_id==row.match_id,Job.status==row.status).values(status='running',attempts=Job.attempts+1,updated_at=self.clock()))

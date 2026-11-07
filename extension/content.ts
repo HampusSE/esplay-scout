@@ -58,7 +58,7 @@ const css =
   tokens +
   `
 
-:host{all:initial;font-family:Inter,system-ui,sans-serif;color:var(--text);color-scheme:dark}button{font:inherit}button:hover{background:var(--surface-hover)}
+:host{all:initial;font-family:"Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;color:var(--text);color-scheme:dark}button{font:inherit}button:hover{background:var(--surface-hover)}
 
 .launcher{width:100%;height:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--accent);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:600}.launcher svg{width:20px;height:20px}
 
@@ -354,7 +354,7 @@ function place(
   const style = element("style");
   style.textContent =
     tokens +
-    `:host{all:initial;display:block;min-width:0}button{font:${settings.size}px/1.5 Inter,system-ui,sans-serif;color:var(--muted);padding:0;text-align:left;max-width:100%;display:-webkit-box;-webkit-line-clamp:${compact || settings.rounds || settings.confidence ? 1 : 2};-webkit-box-orient:vertical;overflow:hidden}button:hover{color:var(--accent)}small{font:10px/1.5 Inter,system-ui,sans-serif;color:var(--subtle);display:block}`;
+    `:host{all:initial;display:block;min-width:0}button{font:${settings.size}px/1.5 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;color:var(--muted);padding:0;text-align:left;max-width:100%;display:-webkit-box;-webkit-line-clamp:${compact || settings.rounds || settings.confidence ? 1 : 2};-webkit-box-orient:vertical;overflow:hidden}button:hover{color:var(--accent)}small{font:10px/1.5 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;color:var(--subtle);display:block}`;
   const button = element("button", label + (settings.details ? " ›" : ""));
   button.type = "button";
   button.disabled = !settings.details;
@@ -488,7 +488,7 @@ function mount() {
   ui = element("div");
   ui.id = "esplay-scout-root";
   ui.style.cssText =
-    "all:initial;position:fixed;z-index:2147483000;display:block;width:50px;height:50px;font:14px/1.5 Inter,system-ui,sans-serif;color:#ececea;";
+    'all:initial;position:fixed;z-index:2147483000;display:block;width:50px;height:50px;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;color:#ececea;';
   root = ui.attachShadow({ mode: "open" });
   const style = element("style");
   style.textContent = css;

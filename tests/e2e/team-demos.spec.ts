@@ -173,7 +173,7 @@ test("lagknappar hämtar en kartmatch per spelare, deduplicerar och uppdaterar s
   await expect(
     page.locator(".esplay-scout-team-actions").first(),
   ).toContainText("1/1 matcher klara");
-  expect(state.profiles).toBe(5);
+  expect(state.profiles).toBeGreaterThanOrEqual(5);
   expect(state.histories).toHaveLength(5);
   expect(state.posts).toBe(1);
   expect(
@@ -219,10 +219,10 @@ test("redan analyserad match återanvänds utan att begära en demolänk", async
     "1 återanvända",
   );
   expect(state.posts).toBe(0);
-  expect(state.profiles).toBe(5);
+  expect(state.profiles).toBeGreaterThanOrEqual(5);
 });
 
-test("analystjänsten kontrolleras före profiluppslag och kvotbelagd hämtning", async ({
+test("analystjänsten kontrolleras före demoinsamling utan att hindra profiluppslag", async ({
   page,
 }) => {
   const state = await setup(page, { local: false });
@@ -233,7 +233,7 @@ test("analystjänsten kontrolleras före profiluppslag och kvotbelagd hämtning"
     page.locator(".esplay-scout-team-actions").first(),
   ).toContainText("Starta och anslut analystjänsten");
   expect(state.posts).toBe(0);
-  expect(state.profiles).toBe(0);
+  expect(state.histories).toHaveLength(0);
   await expect(page.locator(".esplay-scout-inline").first()).toContainText(
     "Sparad scouting",
   );
@@ -275,18 +275,21 @@ test("kartval aktiverar knapparna utan omladdning och navigation städar dem", a
   await expect(page.locator(".esplay-scout-team-actions")).toHaveCount(0);
 });
 
-test("kartbyte under profilhämtning stoppar återstående demoanrop", async ({
+test("kartbyte under historikhämtning stoppar återstående demoanrop", async ({
   page,
 }) => {
   const state = await setup(page);
   let requests = 0;
-  await page.route("https://esplay.com/api/profile/get*", async (route) => {
-    requests++;
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    await route
-      .fulfill({ json: { id: 100, username: "Synthetic0", steamid: 1100 } })
-      .catch(() => {});
-  });
+  await page.route(
+    "https://esplay.com/api/profile/matches/list*",
+    async (route) => {
+      requests++;
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route
+        .fulfill({ json: [{ id: source, map_id: 5, flags: 128 }] })
+        .catch(() => {});
+    },
+  );
   await page
     .getByRole("button", { name: "Hämta demos från Lag A", exact: true })
     .click();

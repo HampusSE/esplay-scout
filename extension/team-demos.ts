@@ -1,5 +1,5 @@
 import { element } from "./dom";
-import type { Meta } from "./identity";
+import { steam64, type Meta } from "./identity";
 import tokens from "../shared/design.css";
 
 type Link = { esplay_id: string; player_id: string; source_url: string };
@@ -26,17 +26,6 @@ function wait(signal: AbortSignal) {
     const timer = setTimeout(done, 2000);
     signal.addEventListener("abort", done, { once: true });
   });
-}
-
-export function steam64(account: unknown): string {
-  // Esplay's profile endpoint supplies a Steam account ID32, not a JS-safe ID64.
-  if (
-    !Number.isInteger(account) ||
-    Number(account) <= 0 ||
-    Number(account) > 0xffffffff
-  )
-    throw Error("Profilen saknar ett giltigt Steam-ID");
-  return (76561197960265728n + BigInt(Number(account))).toString();
 }
 
 async function esplay(

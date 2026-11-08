@@ -1,11 +1,12 @@
 # Scout för Esplay
 
-Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.6.0.
+Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.6.1.
 
 ## Vad som fungerar
 
 - Sparad scouting visas per vald karta och CT/T-sida, även före matchstart och medan nya importer behandlas.
 - Eget lag identifieras från det inloggade Esplay-kontot. SteamID64 är statistikens fasta spelaridentitet; namnlikhet skapar aldrig en koppling.
+- Alla lobbyspelares SteamID64 verifieras automatiskt via deras stabila Esplay-ID. Sparad scouting hämtas direkt med SteamID64, även när den centrala databasen saknar Esplay-koppling. Ingen demohämtning eller analystjänst krävs för detta. Se [0.6.1](docs/RELEASE-0.6.1.md).
 - Personlig läsåtkomst ger gemensam scouting från Cloudflare utan lokal Python-tjänst. Tio spelaruppslag kan samlas till ett anrop.
 - Valfri lokal demoanalys, deduplicerad importkö, bevakad importmapp och aktivt vald delning av verifierade Esplay-importer. Råa demos och röster laddas inte upp.
 - Kompatibilitet med Esplay Enhancer; inställningsknappen dockar under dess panel och får egen topposition utan Enhancer.

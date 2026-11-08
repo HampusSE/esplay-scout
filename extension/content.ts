@@ -3,9 +3,14 @@ import { TeamDemos } from "./team-demos";
 import { showSettings } from "./settings-panel";
 import tokens from "../shared/design.css";
 
-import { defaults, normalize, steamIdentity, type Settings } from "./settings";
+import { defaults, normalize, type Settings } from "./settings";
 
-import { SessionIdentity, ownTeam, type Meta } from "./identity";
+import {
+  SessionIdentity,
+  LobbyIdentities,
+  ownTeam,
+  type Meta,
+} from "./identity";
 const sessionIdentity = new SessionIdentity();
 const teamDemos = new TeamDemos(send, () => {
   cache.clear();
@@ -45,8 +50,17 @@ let settings: Settings = { ...defaults },
 let maps: Record<string, { esplay_id: number; name: string }> = {};
 
 const identities: Record<string, string> = {};
-let identityLookupKey = "",
-  identityLookupAt = 0;
+const lobbyIdentities = new LobbyIdentities(identities, () => {
+  schedule();
+  if (!settings.selfSteamId && settings.selfId && identities[settings.selfId]) {
+    settings = normalize({
+      ...settings,
+      selfSteamId: identities[settings.selfId],
+      selfId: "",
+    });
+    void chrome.storage?.local.set({ esplayScoutSettings: settings });
+  }
+});
 
 const cache = new Map<string, { at: number; data: Scout }>();
 
@@ -571,6 +585,7 @@ async function refresh(force = false) {
     if (!settings.enabled) {
       clearRows();
       teamDemos.clear();
+      lobbyIdentities.stop();
       return;
     }
     const epoch = ++generation;
@@ -620,60 +635,9 @@ async function refresh(force = false) {
       const selected = selectedMap(meta);
       teamDemos.update(meta, selected, maps[selected || ""]?.name || "", match);
 
-      // Identity lookup never delays cached scouting. Legacy IDs migrate when
-      // a verified mapping exists; new links are retried without a page reload.
-      if (settings.selfSteamId || settings.selfId) {
-        const ids = meta.users
-          .filter((u) => Number.isSafeInteger(u.id))
-          .slice(0, 20)
-          .map((u) => String(u.id));
-        const key = ids.join(",");
-        if (
-          ids.length &&
-          (key !== identityLookupKey || Date.now() - identityLookupAt > 3000)
-        ) {
-          identityLookupKey = key;
-          identityLookupAt = Date.now();
-          void (async () => {
-            try {
-              const result = await send<{ identities: Record<string, string> }>(
-                { type: "identities", ids },
-              );
-              if (
-                location.pathname !== path ||
-                identityLookupKey !== key ||
-                !result.identities ||
-                typeof result.identities !== "object"
-              )
-                return;
-              const previousTeam = ownTeamFor(meta);
-              for (const id of ids) {
-                const raw = result.identities[id];
-                const steam = typeof raw === "string" ? steamIdentity(raw) : "";
-                if (steam) identities[id] = steam;
-                else delete identities[id];
-              }
-              if (
-                !settings.selfSteamId &&
-                settings.selfId &&
-                identities[settings.selfId]
-              ) {
-                settings = normalize({
-                  ...settings,
-                  selfSteamId: identities[settings.selfId],
-                  selfId: "",
-                });
-                await chrome.storage?.local.set({
-                  esplayScoutSettings: settings,
-                });
-              }
-              if (previousTeam !== ownTeamFor(meta)) schedule();
-            } catch {
-              /* Cached scouting stays available while lookup is offline. */
-            }
-          })();
-        }
-      }
+      // Lookup starts independently: existing Esplay-linked scouting stays visible
+      // while verified profile responses unlock reads directly by SteamID64.
+      void lobbyIdentities.refresh(meta.users).catch(() => {});
 
       void updatePipeline(meta, selected);
       const anchors = Array.from(
@@ -711,14 +675,24 @@ async function refresh(force = false) {
           }
 
           try {
-            const data = await getScout(
-              "esplay:" + user.id,
-              selected || undefined,
-            );
+            const scoutId = identities[String(user.id)] || "esplay:" + user.id;
+            const data = await getScout(scoutId, selected || undefined);
+            const linkedData =
+              !identities[String(user.id)] &&
+              data.reason === "identity_unlinked"
+                ? {
+                    ...data,
+                    reason: "identity_lookup",
+                    text: lobbyIdentities.searching(user.id)
+                      ? "Söker Steam-koppling…"
+                      : "Steam-kopplingen kunde inte hämtas",
+                    tags: [],
+                  }
+                : data;
             const displayData =
               !selected && settings.mapOnly
-                ? { ...data, text: "Inväntar kartval" }
-                : data;
+                ? { ...linkedData, text: "Inväntar kartval" }
+                : linkedData;
 
             if (
               epoch === generation &&
@@ -739,7 +713,11 @@ async function refresh(force = false) {
             setStatus(false);
             if (epoch === generation && anchor.isConnected) {
               const previous = cache.get(
-                ["esplay:" + user.id, selected, settings.side].join("|"),
+                [
+                  identities[String(user.id)] || "esplay:" + user.id,
+                  selected,
+                  settings.side,
+                ].join("|"),
               )?.data;
               place(
                 anchor,
@@ -801,6 +779,7 @@ function startLobby() {
 
 function stopLobby() {
   teamDemos.clear();
+  lobbyIdentities.stop();
   generation++;
   controller?.abort();
   if (currentPath) {

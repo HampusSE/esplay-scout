@@ -1,6 +1,6 @@
-# Chrome Web Store — 0.6.0 förberedd
+# Chrome Web Store — 0.6.1 förberedd
 
-## Kommande 0.6.0
+## Kommande 0.6.1
 
 Lagknappar och en-matchsrapporter är implementerade. Paketet förbereds separat; ingen pågående granskning av 0.5.2 återkallas för denna funktion. Se [releasekontrollen](RELEASE-0.6.0.md).
 
@@ -32,7 +32,7 @@ Titeln ändrades på operatörens begäran till exakt **Scout för Esplay**. Pak
 - Webbplats: https://esplay-scout-shared.seeberghampus.workers.dev/
 - Integritet: https://esplay-scout-shared.seeberghampus.workers.dev/privacy
 - Support och dataskydd: seeberghampus@gmail.com (operatörens uttryckligen valda offentliga kontakt).
-- ZIP: `release/esplay-scout-0.6.0.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
+- ZIP: `release/esplay-scout-0.6.1.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
 - Ikoner: 16, 32, 48 och 128 px; egen vektorkälla i `extension/icons/source.svg`.
 - Skärmbilder: `release/store/01-lobby.png` och `02-settings.png`, 1280 × 800. Bilderna använder uttryckligt märkta demonstrationsdata, inga privata namn eller matcher.
 

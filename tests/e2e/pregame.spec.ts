@@ -104,6 +104,12 @@ test("Steam-koppling hittar laget efter namnbyte utan att fördröja scouting", 
   await page.route("https://esplay.com/api/match/get*", r => r.fulfill({ json: {
     map_id: 5, users: [{ id: 123, username: "NewName", team: 2 },
       ...[1, 2, 3, 4, 5].map(id => ({ id, username: "Opponent" + id, team: 1 }))] } }));
+  await page.route("https://esplay.com/api/profile/get*", async r => {
+    const id=Number(new URL(r.request().url()).searchParams.get("id"));
+    if(id!==123)return r.fulfill({status:404,json:{}});
+    await new Promise(resolve=>setTimeout(resolve,1800));
+    return r.fulfill({json:{id:123,username:"NameBeforeRename",steamid:Number(76561198000000001n-76561197960265728n)}});
+  });
   await page.goto(url);
   await page.evaluate(() => {
     const w = window as any;
@@ -116,8 +122,6 @@ test("Steam-koppling hittar laget efter namnbyte utan att fördröja scouting", 
         sendMessage: (m: any, cb: any) => {
           w.messages.push(m);
           if (m.type === "maps") cb({ ok: true, data: { de_mirage: { esplay_id: 5, name: "Mirage" } } });
-          else if (m.type === "identities") setTimeout(() => cb({ ok: true,
-            data: { identities: { "123": "76561198000000001" } } }), 1800);
           else if (m.type === "pipelinePlan") cb({ ok: true, data: { jobs: [], reason: "Test" } });
           else cb({ ok: true, data: { status: "ready", text: "Window vid 20 s", tags: ["Window vid 20 s"] } });
         } }

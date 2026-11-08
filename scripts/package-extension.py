@@ -4,7 +4,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 build=root/'extension'/'dist'
 manifest=json.loads((build/'manifest.json').read_text(encoding='utf-8'))
-allowed=['manifest.json','background.js','content.js','popup.js','popup.html','popup.css','onboarding.js','onboarding.html','onboarding.css','design.css']+[f'icons/icon{n}.png' for n in (16,32,48,128)]
+allowed=['manifest.json','background.js','content.js','popup.js','popup.html','popup.css','onboarding.js','onboarding.html','onboarding.css','design.css','dashboard.js','dashboard.html','dashboard.css']+[f'icons/icon{n}.png' for n in (16,32,48,128)]
 actual={str(p.relative_to(build)).replace('\\','/') for p in build.rglob('*') if p.is_file()}
 if actual!=set(allowed):raise SystemExit('Build contains unexpected or missing files: '+str(actual.symmetric_difference(allowed)))
 folder=root/'release';folder.mkdir(exist_ok=True)

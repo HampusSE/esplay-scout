@@ -1,11 +1,16 @@
 export {};
 const status = document.getElementById("status")!;
-const open = (hash: string) =>
-  chrome.tabs.create({ url: "http://127.0.0.1:8000/#" + hash });
-document.getElementById("open")!.addEventListener("click", () => open("lobby"));
+document
+  .getElementById("open")!
+  .addEventListener("click", () =>
+    chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") }),
+  );
 document
   .getElementById("import")!
-  .addEventListener("click", () => open("import"));
+  .addEventListener("click", () =>
+    chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") }),
+  );
+
 (async () => {
   try {
     const [tab] = await chrome.tabs.query({

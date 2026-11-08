@@ -56,6 +56,11 @@ async function remote(path: string) {
 }
 export async function cloudRead(message: any): Promise<unknown> {
   if (message.type === "maps") return remote("/v1/maps");
+  if (message.type === "playerList")
+    return remote(
+      "/v1/players" +
+        (message.cursor ? "?cursor=" + encodeURIComponent(message.cursor) : ""),
+    );
   if (message.type === "identities") {
     const rows = [];
     for (let i = 0; i < message.ids.length; i += 10) {

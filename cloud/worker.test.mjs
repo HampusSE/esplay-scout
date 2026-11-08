@@ -342,6 +342,47 @@ test("begränsning av anrop sker före databasanrop", async () => {
   db.close();
 });
 
+test("molndashboardens spelarlista kräver medlemsåtkomst och följer retention", async () => {
+  const { db, env } = await fixture();
+  await worker.fetch(req("/v1/contributions", packet()), env);
+  assert.equal(
+    (await worker.fetch(new Request("https://scout.test/v1/players"), env))
+      .status,
+    401,
+  );
+  const result = await worker.fetch(
+    req("/v1/players", null, "synthetic-reader-token"),
+    env,
+  );
+  const body = await result.json();
+  assert.equal(body.players.length, 1);
+  assert.equal(body.players[0].id, packet().observations[0].player_id);
+  assert.deepEqual(body.players[0].maps, ["de_mirage"]);
+  assert.equal(body.next_cursor, null);
+  assert.equal(
+    (
+      await worker.fetch(
+        req("/v1/players?cursor=bad", null, "synthetic-reader-token"),
+        env,
+      )
+    ).status,
+    400,
+  );
+  db.exec("UPDATE matches SET created_at=datetime('now','-91 days')");
+  assert.equal(
+    (
+      await (
+        await worker.fetch(
+          req("/v1/players", null, "synthetic-reader-token"),
+          env,
+        )
+      ).json()
+    ).players.length,
+    0,
+  );
+  db.close();
+});
+
 test("radering tar bort spelarens uppgifter och hindrar återimport", async () => {
   const { db, env } = await fixture();
   const p = packet();

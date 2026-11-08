@@ -9,6 +9,7 @@ export type SettingsContext = {
   status: () => string;
   pipeline: () => string;
   onboarding: () => Promise<unknown>;
+  dashboard: () => Promise<unknown>;
 };
 export function showSettings(root: ShadowRoot, context: SettingsContext) {
   let settings = context.settings();
@@ -205,9 +206,7 @@ export function showSettings(root: ShadowRoot, context: SettingsContext) {
     };
     const dashboard = element("a", "Öppna dashboard");
     dashboard.className = "button button-primary";
-    dashboard.href = "http://127.0.0.1:8000/#lobby";
-    dashboard.target = "_blank";
-    dashboard.rel = "noopener";
+    dashboard.onclick = () => void context.dashboard().catch(() => {});
     const setup = element("button", "Profil och delning");
     setup.className = "button button-secondary";
     setup.onclick = () => void context.onboarding().catch(() => {});

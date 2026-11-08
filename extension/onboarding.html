@@ -21,6 +21,25 @@
         filer.
       </p>
       <section class="panel">
+        <h2>Anslut till piloten</h2>
+        <p>
+          <a href="dashboard.html">Öppna dashboarden</a> för att kontrollera din
+          molnanslutning.
+        </p>
+        <p>
+          Importera din personliga anslutningsfil för att läsa delad scouting.
+          Du behöver ingen lokal analystjänst för läsning. Filen innehåller din
+          personliga åtkomst och ska inte delas.
+        </p>
+        <input
+          id="cloud-file"
+          type="file"
+          accept=".json"
+          aria-label="Personlig anslutningsfil"
+        />
+        <p id="cloud-state" role="status"></p>
+      </section>
+      <section class="panel">
         <h2>Din profil</h2>
         <label for="self">Ditt SteamID64 eller din Steam-profillänk</label
         ><input
@@ -56,21 +75,7 @@
           Köa valda filer
         </button>
       </section>
-      <section class="panel">
-        <h2>Anslut till piloten</h2>
-        <p>
-          Importera din personliga anslutningsfil för att läsa delad scouting.
-          Du behöver ingen lokal analystjänst för läsning. Filen innehåller din
-          personliga åtkomst och ska inte delas.
-        </p>
-        <input
-          id="cloud-file"
-          type="file"
-          accept=".json"
-          aria-label="Personlig anslutningsfil"
-        />
-        <p id="cloud-state" role="status"></p>
-      </section>
+
       <section class="panel">
         <h2>En gemensam databas</h2>
         <p>

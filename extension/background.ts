@@ -1,3 +1,4 @@
+import mapRegistry from "../cloud/maps.json";
 import { cloudConnection, cloudRead, clearCloudCache } from "./cloud-client";
 const base = "http://127.0.0.1:8000/api";
 let localToken: string | undefined;
@@ -5,6 +6,33 @@ let localUnavailableUntil = 0;
 const requests = new Map<number, Set<AbortController>>();
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id ?? -1;
+  if (message?.type === "maps") {
+    reply({ ok: true, data: mapRegistry });
+    return;
+  }
+  if (message?.type === "dashboard") {
+    void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+    reply({ ok: true });
+    return;
+  }
+  if (message?.type === "connectionStatus") {
+    void (async () => {
+      const cloud = !!(await cloudConnection());
+      let local = false;
+      try {
+        local = (
+          await fetch(base + "/maps", {
+            signal: AbortSignal.timeout(900),
+            credentials: "omit",
+          })
+        ).ok;
+      } catch {}
+      reply({ ok: true, data: { cloud, local } });
+    })().catch(() =>
+      reply({ ok: false, error: "Anslutningen kunde inte kontrolleras" }),
+    );
+    return true;
+  }
   if (message?.type === "onboarding") {
     void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
     reply({ ok: true });
@@ -24,6 +52,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (
     ![
       "scout",
+      "playerList",
       "maps",
       "identities",
       "pipelinePlan",
@@ -32,7 +61,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     ].includes(message?.type)
   )
     return;
-  let path = "/maps";
+  let path = message.type === "playerList" ? "/players" : "/maps";
   const mutation =
     message.type === "pipelinePlan" || message.type === "pipelineOptions";
   if (message.type === "pipelineStatus") path = "/pipeline";
@@ -74,7 +103,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const timeout = setTimeout(() => controller.abort(), 7000);
   (async () => {
     const configured = !!(await cloudConnection());
-    const readable = ["maps", "scout", "identities"].includes(message.type);
+    const readable = ["maps", "scout", "identities", "playerList"].includes(
+      message.type,
+    );
     if (
       !mutation &&
       readable &&
@@ -103,7 +134,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       });
       if (response.status === 403) localToken = undefined;
       if (!response.ok) throw Error();
-      const value = await response.json();
+      let value = await response.json();
+      if (message.type === "playerList") {
+        if (configured) return cloudRead(message);
+        const sorted = value
+          .filter((p: any) => !message.cursor || p.id > message.cursor)
+          .sort((a: any, b: any) => a.id.localeCompare(b.id));
+        value = {
+          players: sorted.slice(0, 50),
+          next_cursor: sorted.length > 50 ? sorted[49].id : null,
+        };
+      }
       if (
         configured &&
         message.type === "scout" &&
@@ -127,7 +168,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       if (controller.signal.aborted) reply({ ok: false });
       else reply({ ok: true, data });
     })
-    .catch(() => reply({ ok: false }))
+    .catch(async () =>
+      reply({
+        ok: false,
+        error: (await cloudConnection())
+          ? "Molnåtkomsten kunde inte användas. Kontrollera din anslutning i Scout-dashboarden."
+          : "Anslut Scout i dashboarden för att se scouting.",
+      }),
+    )
     .finally(() => {
       clearTimeout(timeout);
       group.delete(controller);

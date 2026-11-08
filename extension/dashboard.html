@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Scout för Esplay</title>
+    <link rel="stylesheet" href="design.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/icon48.png" width="48" height="48" alt="" />
+        <div>
+          <h1>Scout för Esplay</h1>
+          <p class="muted">Din scoutingdatabas</p>
+        </div>
+        <button id="setup" class="button button-secondary">
+          Profil och delning
+        </button>
+      </header>
+      <p id="status" role="status">Kontrollerar anslutningen…</p>
+      <section class="panel" id="connect">
+        <h2>Anslut till molndatabasen</h2>
+        <p>
+          Importera din personliga läsanslutning. Därefter fungerar dashboarden
+          och scouting i Esplay utan en lokal analystjänst.
+        </p>
+        <label for="connection-file">Personlig anslutningsfil</label
+        ><input id="connection-file" type="file" accept=".json" />
+        <p>
+          Behöver du pilotåtkomst?
+          <a href="mailto:seeberghampus@gmail.com">Kontakta Seeberg</a>. Din
+          åtkomstnyckel ska inte delas.
+        </p>
+      </section>
+      <section class="panel">
+        <h2>Spelare</h2>
+        <p class="muted">
+          Välj en spelare i databasen eller ange SteamID64 eller esplay:ID.
+        </p>
+        <div class="controls">
+          <label
+            >Spelare<input
+              class="field"
+              id="player"
+              placeholder="SteamID64 eller esplay:ID" /></label
+          ><label>Karta<select class="field" id="map" aria-label="Karta"></select></label
+          ><label
+            >Sida<select class="field" id="side" aria-label="Sida">
+              <option value="ct">CT</option>
+              <option value="t">T</option>
+            </select></label
+          ><button id="search" class="button button-primary">
+            Visa scouting
+          </button>
+        </div>
+        <div id="players" class="players"></div>
+        <button id="next" class="button button-secondary" hidden>
+          Visa fler
+        </button>
+      </section>
+      <section class="panel" id="profile" aria-live="polite">
+        <h2>Spelarens scouting</h2>
+        <p>Välj en spelare och karta för att se tillgängligt underlag.</p>
+      </section>
+      <footer>
+        <p>Fristående projekt. Inte skapat av eller anslutet till Esplay.</p>
+        <p>
+          Demoimport kräver den valfria lokala analystjänsten.
+          <button id="local" class="button button-ghost">
+            Öppna lokal demoimport
+          </button>
+        </p>
+      </footer>
+    </main>
+    <script src="dashboard.js"></script>
+  </body>
+</html>

@@ -4,6 +4,8 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
   page,
 }) => {
   await page.goto("/");
+  let readerAllowed = true;
+  await page.route('https://esplay-scout-shared.seeberghampus.workers.dev/v1/maps',r=>r.fulfill({status:readerAllowed?200:401,json:readerAllowed?{de_mirage:{name:'Mirage'}}:{error:'unauthorized'}}));
   await page.setContent(await readFile("extension/onboarding.html", "utf8"));
   await page.route("**/api/extension/session", (r) =>
     r.fulfill({ json: { token: "synthetic-test-token" } }),
@@ -58,5 +60,9 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
   await page.getByLabel('Personlig anslutningsfil').setInputFiles({name:'reader.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(connection))});
   await expect(page.locator('#cloud-state')).toContainText('Din personliga pilotanslutning är sparad');
   expect(await page.evaluate(()=>(window as any).saved.scoutCloudConnection.scope)).toBe('read');
+  readerAllowed=false;
+  await page.getByLabel('Personlig anslutningsfil').setInputFiles({name:'revoked.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...connection,token:'synthetic-revoked-reader-token'}))});
+  await expect(page.locator('#cloud-state')).toContainText('Filen kunde inte användas');
+  expect(await page.evaluate(()=>(window as any).saved.scoutCloudConnection.token)).toBe(connection.token);
 
 });

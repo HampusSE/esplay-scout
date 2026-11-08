@@ -1,5 +1,5 @@
 // Real cloud + real extension in an isolated Brave profile; requires local helper to be stopped.
-import { chromium } from "playwright";
+import { chromium, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -11,9 +11,6 @@ try {
 } catch (error) {
   if (error.message?.startsWith("Stoppa")) throw error;
 }
-const connection = JSON.parse(
-  await readFile("data/cloud/pilot-desktop-reader.connection.json", "utf8"),
-);
 const db = new DatabaseSync(resolve("data/scout.db"), { readOnly: true });
 const candidate = db
   .prepare(
@@ -38,12 +35,15 @@ try {
   const worker =
     context.serviceWorkers()[0] ||
     (await context.waitForEvent("serviceworker"));
-  await worker.evaluate(
-    async (c) => chrome.storage.local.set({ scoutCloudConnection: c }),
-    connection,
-  );
   const page = await context.newPage();
-  await page.goto(new URL("/onboarding.html", worker.url()).href);
+  await page.goto(new URL("/dashboard.html", worker.url()).href);
+  await expect(page.getByRole('status')).toContainText('Anslut Scout');
+  await page.getByLabel('Personlig anslutningsfil').setInputFiles(resolve('data/cloud/pilot-desktop-reader.connection.json'));
+  await expect(page.locator('#players button').first()).toBeVisible();
+  await page.getByLabel('Spelare',{exact:true}).fill(candidate.player_id);
+  await page.getByLabel('Karta',{exact:true}).selectOption(candidate.map);
+  await page.getByRole('button',{name:'Visa scouting',exact:true}).click();
+  await expect(page.locator('#profile .metric').first()).toBeVisible();
   const result = await page.evaluate(
     (message) =>
       new Promise((resolve) => chrome.runtime.sendMessage(message, resolve)),
@@ -56,11 +56,20 @@ try {
   );
   if (!result.ok || result.data.status !== "ready" || result.data.matches < 3)
     throw Error("Molnscouting kunde inte läsas utan hjälptjänst.");
+  const maps=JSON.parse(await readFile('cloud/maps.json','utf8'));
+  const lobby=await context.newPage(),url='https://esplay.com/m/scout-cloud-verification';
+  await lobby.route(url,r=>r.fulfill({contentType:'text/html',body:'<main><h1>Verifieringslobby</h1><div class="truncate pl-1 py-1"><div><div><a class="truncate" href="/u/Verifieradspelare">Verifieradspelare</a></div></div></div></main>'}));
+  await lobby.route('https://esplay.com/api/match/get*',r=>r.fulfill({json:{map_id:maps[candidate.map].esplay_id,users:[{id:Number(candidate.esplay_id),username:'Verifieradspelare',team:1}]}}));
+  await lobby.route('https://esplay.com/api/user/me*',r=>r.fulfill({status:401,json:{}}));
+  await lobby.goto(url);
+  await expect(lobby.locator('.esplay-scout-inline')).toContainText(result.data.tags[0]);
   console.log(
     JSON.stringify({
       realExtension: true,
       realCloud: true,
       localServiceReachable: false,
+      dashboard: true,
+      inlineLobby: true,
       status: result.data.status,
       matches: result.data.matches,
       metrics: result.data.metrics.length,

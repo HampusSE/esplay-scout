@@ -1,6 +1,10 @@
-# Chrome Web Store — 0.5.1
+# Chrome Web Store — 0.5.2
 
-## Inskickat till Google, 7 november 2026
+## Uppdatering 0.5.2, 8 november 2026
+
+0.5.1 är godkänd och publicerad som olistad. Rättningen 0.5.2 är inskickad och visar Pending review, med automatisk publicering efter godkännande. Dashboarden öppnas nu i tillägget och molnläsning kräver ingen lokal tjänst. Se [releasekontrollen](RELEASE-0.5.2.md).
+
+## Ursprunglig inskickning, 7 november 2026
 
 - Tilläggs-ID: `okngemnndlpkadnfofopdlakniilfoef`.
 - Utgivarnamn: Seeberg. Offentlig kontaktadress verifierad; butikens supportfunktion aktiverad.
@@ -24,7 +28,7 @@ Titeln ändrades på operatörens begäran till exakt **Scout för Esplay**. Pak
 - Webbplats: https://esplay-scout-shared.seeberghampus.workers.dev/
 - Integritet: https://esplay-scout-shared.seeberghampus.workers.dev/privacy
 - Support och dataskydd: seeberghampus@gmail.com (operatörens uttryckligen valda offentliga kontakt).
-- ZIP: `release/esplay-scout-0.5.1.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
+- ZIP: `release/esplay-scout-0.5.2.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
 - Ikoner: 16, 32, 48 och 128 px; egen vektorkälla i `extension/icons/source.svg`.
 - Skärmbilder: `release/store/01-lobby.png` och `02-settings.png`, 1280 × 800. Bilderna använder uttryckligt märkta demonstrationsdata, inga privata namn eller matcher.
 
@@ -37,6 +41,8 @@ Sparat underlag kan visas före matchstart utan manuell omladdning. Saknas tillr
 Denna version är en begränsad pilot. Delad scouting kräver personlig pilotåtkomst, men ingen lokal Python-tjänst. Import och analys av egna demofiler kräver den separata lokala hjälptjänsten. Automatisk fjärrhämtning av nya demos ingår ännu inte. Import och delning är frivilliga; installationsguiden kan slutföras utan tio demos.
 
 Scout är ett fristående projekt. Det är inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.
+
+Kom igång: öppna Scout-dashboarden i tillägget och importera din personliga läsanslutning. Dashboarden och molnscouting fungerar utan en lokal Python-tjänst. Lokal demoimport är en separat, valfri funktion.
 
 ## Behörigheternas ändamål
 

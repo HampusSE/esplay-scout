@@ -11,10 +11,10 @@ test('tilläggets sididentifiering med simulerat Chrome-API',async({page})=>{
 test('tilläggets dashboardknapp med simulerat Chrome-API',async({page})=>{
  await page.goto('/');
  await page.setContent(await readFile('extension/popup.html','utf8'));
- await page.evaluate(()=>{(window as any).chrome={tabs:{query:async()=>[],create:(options:any)=>{(window as any).openedUrl=options.url;}}};});
+ await page.evaluate(()=>{(window as any).chrome={runtime:{getURL:(path:string)=>"chrome-extension://synthetic/"+path},tabs:{query:async()=>[],create:(options:any)=>{(window as any).openedUrl=options.url;}}};});
  await page.addScriptTag({content:await readFile('extension/dist/popup.js','utf8')});
  await page.getByRole('button',{name:'Öppna scouting'}).click();
- expect(await page.evaluate(()=>(window as any).openedUrl)).toBe('http://127.0.0.1:8000/#lobby');
+ expect(await page.evaluate(()=>(window as any).openedUrl)).toBe('chrome-extension://synthetic/dashboard.html');
 });
 
 test('inline scouting med stabilt metadata-ID och dynamisk omrendering',async({page})=>{

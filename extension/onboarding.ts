@@ -1,4 +1,4 @@
-import { CLOUD_ORIGIN } from "./cloud-service";
+import { importConnection } from "./connection";
 import { normalize, steamIdentity } from "./settings";
 const base = "http://127.0.0.1:8000/api";
 let token: string | undefined;
@@ -33,9 +33,16 @@ void (async () => {
   const saved = await chrome.storage.local.get([
     "esplayScoutSettings",
     "scoutSharingConsent",
+    "scoutCloudConnection",
   ]);
   self.value = normalize(saved.esplayScoutSettings).selfSteamId;
   share.checked = saved.scoutSharingConsent === true;
+  text(
+    "cloud-state",
+    saved.scoutCloudConnection
+      ? "En personlig molnanslutning finns sparad. Öppna dashboarden för att kontrollera åtkomsten."
+      : "Ingen molnanslutning finns ännu. Importera din personliga läsfil för att se scouting utan lokal analys.",
+  );
   try {
     const s = await local<{ configured: boolean; consent: boolean }>(
       "/pipeline/shared",
@@ -53,7 +60,10 @@ void (async () => {
       "connection",
       "Lokal analys är inte ansluten. Du kan slutföra guiden och importera senare.",
     );
-    text("shared", "Ingen anslutning till delningstjänsten.");
+    text(
+      "shared",
+      "Lokal delning är inte ansluten. Molnläsning konfigureras separat ovan.",
+    );
   }
 })();
 document.getElementById("import")!.addEventListener("click", async () => {
@@ -135,22 +145,7 @@ document.getElementById("finish")!.addEventListener("click", async () => {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     try {
-      if (file.size > 4096) throw Error();
-      const c = JSON.parse(await file.text());
-      if (
-        !CLOUD_ORIGIN ||
-        c.scope !== "read" ||
-        c.service_url !== CLOUD_ORIGIN ||
-        !/^[A-Za-z0-9_-]{24,100}$/.test(c.token || "")
-      )
-        throw Error();
-      await chrome.storage.local.set({
-        scoutCloudConnection: {
-          service_url: CLOUD_ORIGIN,
-          token: c.token,
-          scope: "read",
-        },
-      });
+      await importConnection(file);
       text(
         "cloud-state",
         "Din personliga pilotanslutning är sparad. Öppna en match på Esplay.",

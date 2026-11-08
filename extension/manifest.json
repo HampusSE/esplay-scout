@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scout för Esplay",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Kart- och sidspecifik CS2-scouting direkt i Esplays matchlobby. Fristående projekt, inte skapat av Esplay.",
   "permissions": [
     "activeTab",

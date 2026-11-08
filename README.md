@@ -1,6 +1,6 @@
 # Scout för Esplay
 
-Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.5.1.
+Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.5.2.
 
 ## Vad som fungerar
 
@@ -13,6 +13,8 @@ Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte 
 Automatisk fjärrhämtning av **nya** demos ingår ännu inte i denna pilot. Underlag saknas ibland; Scout gissar inte aggression, re-peek eller taktiska rotationer. Installationsguiden kan slutföras utan tio filer.
 
 ## Använda piloten
+
+Dashboarden öppnas direkt i tillägget och fungerar utan en lokal webbserver. Importera din personliga läsanslutning där för att läsa molnets spelare och profiler. Lokal demoimport är valfri och kräver den separata analystjänsten. Se [rättningen i 0.5.2](docs/RELEASE-0.5.2.md).
 
 Ladda det byggda `extension/dist` som uppackat tillägg i Brave/Chrome, eller använd ZIP-paketet för en kontrollerad distribution. Uppdatera ett redan laddat tillägg i `brave://extensions` och ladda sedan om Esplay.
 

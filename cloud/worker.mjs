@@ -200,6 +200,33 @@ export default {
     try {
       if (request.method === "GET" && u.pathname === "/v1/maps")
         return json(maps);
+      if (request.method === "GET" && u.pathname === "/v1/players") {
+        const cursor = u.searchParams.get("cursor") || "";
+        if (cursor && !steam.test(cursor))
+          return json({ error: "invalid_cursor" }, 400);
+        const rows = (
+          await env.DB.prepare(
+            `SELECT p.player_id AS id, COUNT(DISTINCT m.id) AS matches,
+          GROUP_CONCAT(DISTINCT p.map) AS map_keys FROM match_players p JOIN matches m ON m.id=p.match_id
+          WHERE p.player_id>? AND m.analysis_version=1
+          AND julianday(m.created_at)>=julianday('now','-90 days')
+          AND (m.played_at IS NULL OR julianday(m.played_at)>=julianday('now','-90 days'))
+          GROUP BY p.player_id ORDER BY p.player_id LIMIT 51`,
+          )
+            .bind(cursor)
+            .all()
+        ).results;
+        return json({
+          players: rows
+            .slice(0, 50)
+            .map((r) => ({
+              id: r.id,
+              matches: r.matches,
+              maps: r.map_keys.split(","),
+            })),
+          next_cursor: rows.length > 50 ? rows[49].id : null,
+        });
+      }
       if (request.method === "GET" && u.pathname === "/v1/scouting") {
         const ids = [...new Set((u.searchParams.get("ids") || "").split(","))];
         const map = u.searchParams.get("map"),

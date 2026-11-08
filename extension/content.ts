@@ -98,7 +98,7 @@ function send<T>(message: unknown): Promise<T> {
     try {
       chrome.runtime.sendMessage(message, (response) => {
         if (chrome.runtime.lastError || !response?.ok) {
-          reject(Error("Databasen kunde inte nås"));
+          reject(Error(response?.error || "Databasen kunde inte nås"));
           return;
         }
         resolve(response.data);
@@ -357,9 +357,13 @@ function place(
     `:host{all:initial;display:block;min-width:0}button{font:${settings.size}px/1.5 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;color:var(--muted);padding:0;text-align:left;max-width:100%;display:-webkit-box;-webkit-line-clamp:${compact || settings.rounds || settings.confidence ? 1 : 2};-webkit-box-orient:vertical;overflow:hidden}button:hover{color:var(--accent)}small{font:10px/1.5 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;color:var(--subtle);display:block}`;
   const button = element("button", label + (settings.details ? " ›" : ""));
   button.type = "button";
-  button.disabled = !settings.details;
+  button.disabled =
+    !settings.details && result.status !== "connection_required";
   button.title = label;
-  button.onclick = () => detail(result, map);
+  button.onclick = () =>
+    result.status === "connection_required"
+      ? void send({ type: "dashboard" })
+      : detail(result, map);
   shadow.append(style, button);
 
   if (!compact && (settings.rounds || settings.confidence)) {
@@ -396,6 +400,7 @@ function openSettings() {
     status: () => connection + " · " + updated,
     pipeline: () => pipelineText,
     onboarding: () => send({ type: "onboarding" }),
+    dashboard: () => send({ type: "dashboard" }),
   });
 }
 
@@ -707,7 +712,7 @@ async function refresh(force = false) {
                   : displayData,
                 selected,
               );
-          } catch {
+          } catch (error) {
             setStatus(false);
             if (epoch === generation && anchor.isConnected) {
               const previous = cache.get(
@@ -717,7 +722,14 @@ async function refresh(force = false) {
                 anchor,
                 previous
                   ? { ...previous, notice: "Uppdatering misslyckades" }
-                  : { status: "offline", text: "Scoutingdatabasen är offline" },
+                  : {
+                      status: (error as Error).message.includes("Anslut Scout")
+                        ? "connection_required"
+                        : "offline",
+                      text: (error as Error).message.includes("Anslut Scout")
+                        ? "Anslut Scout för scouting"
+                        : "Scoutingdatabasen är offline",
+                    },
                 selected,
               );
             }
@@ -857,8 +869,14 @@ window.addEventListener("pageshow", (event) => {
 });
 
 chrome.storage?.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.esplayScoutSettings) {
-    settings = normalize(changes.esplayScoutSettings.newValue);
+  if (
+    area === "local" &&
+    (changes.esplayScoutSettings || changes.scoutCloudConnection)
+  ) {
+    if (changes.esplayScoutSettings)
+      settings = normalize(changes.esplayScoutSettings.newValue);
+    cache.clear();
+    maps = {};
     generation++;
     controller?.abort();
     clearRows();

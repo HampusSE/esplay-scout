@@ -8,7 +8,7 @@ from .analysis import aggregate
 from .parsers import DEMO_PARSER_VERSION
 
 def rules_signature():
-    return {'version':ANALYSIS_REVISION,'day':datetime.now(timezone.utc).date().isoformat(),'rounds':os.getenv('SCOUT_MIN_ROUNDS','10'),'matches':os.getenv('SCOUT_MIN_MATCHES','3'),'half_life':os.getenv('SCOUT_HALF_LIFE_DAYS','60')}
+    return {'version':ANALYSIS_REVISION,'presentation':2,'day':datetime.now(timezone.utc).date().isoformat(),'rounds':os.getenv('SCOUT_MIN_ROUNDS','10'),'matches':os.getenv('SCOUT_MIN_MATCHES','3'),'half_life':os.getenv('SCOUT_HALF_LIFE_DAYS','60')}
 
 def profile_observations(db,player_id=None,map_name=None,affected=None):
     query=select(ObservationRow,MatchRow.map).join(MatchRow,ObservationRow.match_id==MatchRow.id).where(
@@ -16,7 +16,7 @@ def profile_observations(db,player_id=None,map_name=None,affected=None):
     if player_id is not None:query=query.where(ObservationRow.player_id==player_id)
     if map_name is not None:query=query.where(MatchRow.map==map_name)
     if affected is not None:query=query.where(tuple_(ObservationRow.player_id,MatchRow.map).in_(affected))
-    return db.execute(query).all()
+    return db.execute(query.order_by(MatchRow.imported_at,ObservationRow.id)).all()
 
 def materialize_profiles(db,affected=None):
     db.flush()

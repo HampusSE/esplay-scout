@@ -84,4 +84,32 @@ def aggregate(rows, min_rounds=None, min_matches=None):
         elif m['value']:
             seconds=m['metric'].removeprefix('position_').removesuffix('s')
             summaries.append(f"Vanligaste position efter {seconds} sekunder: {m['value']}.")
-    return {'metrics':metrics,'summary':summaries,'status':'ready' if summaries else 'insufficient','unsupported':['re-peek','aggression','rotation efter lagkamrats död','granatlineups','eco jämfört med gun rounds'],'minimum':{'rounds':min_rounds,'matches':min_matches}}
+    return {'metrics':metrics,'summary':summaries,'status':'ready' if summaries else 'insufficient','latest_match':latest_match_report(rows),'unsupported':['re-peek','aggression','rotation efter lagkamrats död','granatlineups','eco jämfört med gun rounds'],'minimum':{'rounds':min_rounds,'matches':min_matches}}
+
+def latest_match_report(rows):
+    """Descriptive counts from one match, never evidence of a recurring habit."""
+    grouped={}
+    for row in rows:grouped.setdefault((row['source'],row['source_id']),[]).append(row)
+    if not grouped:return None
+    groups=list(grouped.values())
+    dated=all(any(r.get('date') for r in group) for group in groups)
+    latest=max(groups,key=lambda group:max(r.get('date') or '' for r in group)) if dated else groups[-1]
+    metrics=[]
+    for metric in ('position_20s','position_10s','position_30s','position_0s','opening_duel','damage_0_20s'):
+        evidence=[r for r in latest if r['metric']==metric]
+        if not evidence:continue
+        counts=Counter(r.get('value') for r in evidence if isinstance(r.get('value'),str) and not any(s in r['value'].lower() for s in ('världscell','radarcell','okänt område')))
+        binary='Deltar' if metric=='opening_duel' else 'Gör skada' if metric=='damage_0_20s' else None
+        if not counts:continue
+        value,numerator=(binary,counts[binary]) if binary else counts.most_common(1)[0]
+        metrics.append({'metric':metric,'value':value,'numerator':numerator,'denominator':len(evidence),'matches':1,'sufficient':False,'confidence':'En match · observation, inte spelmönster'})
+    if not metrics:return None
+    tags=[]
+    position=next((m for m in metrics if m['metric'].startswith('position_')),None)
+    if position:tags.append(f"{position['value']} vid {position['metric'][9:-1]} s: {position['numerator']}/{position['denominator']} rundor")
+    duel=next((m for m in metrics if m['metric']=='opening_duel'),None)
+    if duel:tags.append(f"Första duellen: {duel['numerator']}/{duel['denominator']} rundor")
+    if not tags:
+        damage=next((m for m in metrics if m['metric']=='damage_0_20s'),None)
+        if damage:tags.append(f"Skada inom 20 s: {damage['numerator']}/{damage['denominator']} rundor")
+    return {'scope':'latest_known_match' if dated else 'latest_analyzed_match','source_id':latest[0]['source_id'],'played_at':next((r['date'] for r in latest if r.get('date')),None),'rounds':len({r['round'] for r in latest}),'metrics':metrics,'tags':tags,'limitations':['En match visar vad som observerades, inte hur spelaren brukar spela.','Endast mätbara rundor ingår.']+(['Matchen är delvis observerad.'] if any(r.get('partial') for r in latest) else [])}

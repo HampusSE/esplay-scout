@@ -194,7 +194,8 @@ export default {
     if (
       !member.can_write &&
       (u.pathname === "/v1/observations" ||
-        u.pathname.startsWith("/v1/matches/"))
+        u.pathname.startsWith("/v1/matches/") ||
+        u.pathname.startsWith("/v1/sources/"))
     )
       return json({ error: "contributor_access_required" }, 403);
     try {
@@ -217,13 +218,11 @@ export default {
             .all()
         ).results;
         return json({
-          players: rows
-            .slice(0, 50)
-            .map((r) => ({
-              id: r.id,
-              matches: r.matches,
-              maps: r.map_keys.split(","),
-            })),
+          players: rows.slice(0, 50).map((r) => ({
+            id: r.id,
+            matches: r.matches,
+            maps: r.map_keys.split(","),
+          })),
           next_cursor: rows.length > 50 ? rows[49].id : null,
         });
       }
@@ -252,11 +251,21 @@ export default {
           .all();
         return json({ identities: rows.results });
       }
-      if (request.method === "GET" && u.pathname.startsWith("/v1/matches/")) {
+      if (
+        request.method === "GET" &&
+        (u.pathname.startsWith("/v1/matches/") ||
+          u.pathname.startsWith("/v1/sources/"))
+      ) {
         const id = u.pathname.split("/").at(-1);
-        if (!hash.test(id)) return json({ error: "invalid_id" }, 400);
+        const bySource = u.pathname.startsWith("/v1/sources/");
+        if (
+          !(bySource ? /^[bcdfghjkmnpqrtvwBCDFGHJKMNPQRTVW]{12}$/ : hash).test(
+            id,
+          )
+        )
+          return json({ error: "invalid_id" }, 400);
         const row = await env.DB.prepare(
-          "SELECT * FROM matches WHERE id=? AND analysis_version=1 AND julianday(created_at)>=julianday('now','-90 days') AND (played_at IS NULL OR julianday(played_at)>=julianday('now','-90 days'))",
+          `SELECT * FROM matches WHERE ${bySource ? "provider_id" : "id"}=? AND analysis_version=1 AND julianday(created_at)>=julianday('now','-90 days') AND (played_at IS NULL OR julianday(played_at)>=julianday('now','-90 days'))`,
         )
           .bind(id)
           .first();
@@ -443,8 +452,8 @@ export default {
           if (p.provider_id)
             updates.push(
               env.DB.prepare(
-                "UPDATE matches SET provider_id=COALESCE(provider_id,?) WHERE id=?",
-              ).bind(p.provider_id, known.id),
+                "UPDATE matches SET provider_id=COALESCE(provider_id,?),played_at=COALESCE(played_at,?) WHERE id=?",
+              ).bind(p.provider_id, p.played_at, known.id),
             );
           if (updates.length) await env.DB.batch(updates);
           return json({ status: "duplicate", match_hash: known.id });

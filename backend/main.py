@@ -3,6 +3,7 @@ from .profiles import rules_signature, profile_observations, materialize_profile
 import hashlib, tempfile, os, secrets, hmac
 from contextlib import asynccontextmanager
 from .pipeline import ImportQueue
+from .demo_downloads import DemoDownloads, prepare_source
 from .shared_sync import SharedSync
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,7 +20,7 @@ from .parsers import parse_demo, DEMO_PARSER_VERSION
 from .maps import MAPS, resolve_map_key, public_maps, LOCAL_PACK_DIR
 
 def create_app(db_url=None):
-    app=FastAPI(title='Scout för Esplay',version='0.5.0')
+    app=FastAPI(title='Scout för Esplay',version='0.6.0')
     sessions=database(db_url)
     app.state.sessions=sessions
     app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'],allow_methods=['GET','POST','DELETE'],allow_headers=['Content-Type'])
@@ -78,6 +79,8 @@ def create_app(db_url=None):
     queue=ImportQueue(sessions,save,folder=(Path(db_url.removeprefix('sqlite:///')).parent/'queue' if db_url and db_url.startswith('sqlite:///') else None))
     queue.shared=shared
     app.state.import_queue=queue
+    downloads=DemoDownloads(queue)
+    app.state.demo_downloads=downloads
     @asynccontextmanager
     async def lifespan(_):
         if db_url is None:
@@ -95,7 +98,7 @@ def create_app(db_url=None):
         try:
             yield
         finally:
-            queue.close();shared.close()
+            downloads.close();queue.close();shared.close()
             sessions.kw['bind'].dispose()
     app.router.lifespan_context=lifespan
 
@@ -116,6 +119,36 @@ def create_app(db_url=None):
     class QueueOptions(Strict):
         concurrency:int=Field(ge=1,le=2)
         paused:bool|None=None
+    class SourceIdentity(Strict):
+        esplay_id:str=Field(pattern=r'^\d{1,12}$')
+        player_id:str=Field(pattern=r'^\d{17}$')
+        source_url:str=Field(pattern=r'^https://esplay\.com/u/[^/?#\s]{1,150}$')
+    class LatestSource(Strict):
+        match_id:str=Field(pattern=r'^[bcdfghjkmnpqrtvwBCDFGHJKMNPQRTVW]{12}$')
+        map:str=Field(max_length=80)
+        links:list[SourceIdentity]=Field(min_length=1,max_length=5)
+    class AuthorizedDownload(Strict):
+        match_id:str=Field(pattern=r'^[bcdfghjkmnpqrtvwBCDFGHJKMNPQRTVW]{12}$')
+        url:str=Field(min_length=10,max_length=8192)
+        lease:str=Field(pattern=r'^[a-f0-9]{32}$')
+    class DownloadReservation(Strict):
+        match_id:str=Field(pattern=r'^[bcdfghjkmnpqrtvwBCDFGHJKMNPQRTVW]{12}$')
+        lease:str=Field(pattern=r'^[a-f0-9]{32}$')
+
+    @app.post('/api/pipeline/release-latest')
+    def pipeline_release(source:DownloadReservation):return downloads.release(source.match_id,source.lease)
+
+    @app.post('/api/pipeline/prepare-latest')
+    def pipeline_prepare(source:LatestSource):
+        if source.map not in MAPS:raise HTTPException(422,'Okänd karta')
+        if queue.options()['paused']:raise HTTPException(409,'Analyskön är pausad')
+        try:return prepare_source(queue,source.match_id,source.map,[link.model_dump() for link in source.links])
+        except ValueError as e:raise HTTPException(409,str(e))
+    @app.post('/api/pipeline/download')
+    def pipeline_download(source:AuthorizedDownload):
+        try:return downloads.start(source.match_id,source.url,source.lease)
+        except KeyError:raise HTTPException(404,'Förbered matchen före hämtning')
+        except (ValueError,OSError):raise HTTPException(422,'Demolänken eller importens status kan inte användas')
 
     @app.get('/api/extension/session')
     def extension_session(request:Request):
@@ -129,7 +162,7 @@ def create_app(db_url=None):
         return queue.plan(plan.opponents,plan.map,plan.target,plan.refresh_old,plan.current_only,[r.model_dump() for r in plan.references],side=plan.side)
     @app.get('/api/pipeline')
     def pipeline_status():
-        return {'jobs':queue.list(),'options':queue.options(),'storage':queue.storage(),'provider':{'status':'local_files','automatic_downloads':False,'terms':'https://esplay.com/terms','verified_at':'2026-11-06','quota_remaining':None}}
+        return {'jobs':queue.list(),'options':queue.options(),'storage':queue.storage(),'provider':{'status':'browser_authorized','automatic_downloads':True,'terms':'https://esplay.com/terms','verified_at':'2026-11-08','quota_remaining':None}}
     class SharingConsent(Strict):
         accepted:bool
     @app.get('/api/pipeline/shared')
@@ -238,7 +271,12 @@ def create_app(db_url=None):
         if position: parts.append(f"{position['value']} vid {position['metric'].removeprefix('position_').removesuffix('s')} s")
         duel=next((m for m in result['metrics'] if m['metric']=='opening_duel' and m['sufficient']),None)
         if duel: parts.append(f"Första duellen {round(duel['numerator']/duel['denominator']*100)} %")
-        return {'status':result['status'],'map_status':'exact' if MAPS.get(map,{}).get('volumes') else 'partial' if MAPS.get(map,{}).get('calibration') else 'unsupported','freshness':freshness,'text':' · '.join(parts) if parts else 'Otillräcklig kartdata','name':player.name if player else player_id,'map':map,'side':side,'matches':max((m['matches'] for m in result['metrics']),default=0),'updated_at':updated,'tags':parts,'metrics':[{k:v for k,v in m.items() if k!='evidence'} for m in result['metrics']]}
+        latest=result.get('latest_match')
+        if not parts and latest and latest['tags']:
+            name=MAPS.get(map,{}).get('name',map.removeprefix('de_').capitalize())
+            prefix=f"Senaste {name}-matchen i underlaget" if latest['scope']=='latest_known_match' else f"Senast analyserade {name}-matchen"
+            return {'status':'single_match','map_status':'exact' if MAPS.get(map,{}).get('volumes') else 'partial','freshness':freshness,'text':prefix+': '+' · '.join(latest['tags']),'name':player.name if player else player_id,'map':map,'side':side,'matches':1,'updated_at':updated,'tags':[prefix+': '+latest['tags'][0],*latest['tags'][1:]],'metrics':latest['metrics'],'latest_match':latest,'notice':'1 match · inget fastställt spelmönster'}
+        return {'status':result['status'],'map_status':'exact' if MAPS.get(map,{}).get('volumes') else 'partial' if MAPS.get(map,{}).get('calibration') else 'unsupported','freshness':freshness,'text':' · '.join(parts) if parts else 'Ingen mätbar observation på vald sida','name':player.name if player else player_id,'map':map,'side':side,'matches':max((m['matches'] for m in result['metrics']),default=0),'updated_at':updated,'tags':parts,'metrics':[{k:v for k,v in m.items() if k!='evidence'} for m in result['metrics']]}
 
     @app.post('/api/analysis/rebuild')
     def rebuild():
@@ -258,7 +296,7 @@ def create_app(db_url=None):
     def dashboard():
         with sessions() as db:
             matches=db.scalars(select(MatchRow).order_by(MatchRow.id.desc())).all()
-            return {'matches':len(matches),'players':db.scalar(select(func.count()).select_from(PlayerRow)),'rounds':sum(len(m.payload['rounds']) for m in matches),'complete':sum(m.completeness=='complete' for m in matches),'recent':[listing(m) for m in matches[:8]],'esplay_live':'Ej verifierad; automatisk import avstängd'}
+            return {'matches':len(matches),'players':db.scalar(select(func.count()).select_from(PlayerRow)),'rounds':sum(len(m.payload['rounds']) for m in matches),'complete':sum(m.completeness=='complete' for m in matches),'recent':[listing(m) for m in matches[:8]],'esplay_live':'Auktoriserad hämtning via lagknappar; lokal demoanalys'}
 
     @app.post('/api/import/json')
     def import_json(match:Match):

@@ -1,4 +1,5 @@
 import { element } from "./dom";
+import { TeamDemos } from "./team-demos";
 import { showSettings } from "./settings-panel";
 import tokens from "../shared/design.css";
 
@@ -6,12 +7,18 @@ import { defaults, normalize, steamIdentity, type Settings } from "./settings";
 
 import { SessionIdentity, ownTeam, type Meta } from "./identity";
 const sessionIdentity = new SessionIdentity();
+const teamDemos = new TeamDemos(send, () => {
+  cache.clear();
+  void send({ type: "clearScoutCache" }).catch(() => {});
+  schedule();
+});
 
 type Metric = {
   metric: string;
   value?: string;
   confidence?: string;
   denominator: number;
+  numerator?: number;
   matches?: number;
   sufficient: boolean;
 };
@@ -26,6 +33,7 @@ type Scout = {
   metrics?: Metric[];
   tags?: string[];
   updated_at?: string;
+  latest_match?: { played_at?: string; limitations?: string[] };
 };
 
 let settings: Settings = { ...defaults },
@@ -207,10 +215,20 @@ function detail(result: Scout, map: string | undefined) {
       ),
       element(
         "dd",
-        `${metric.sufficient ? "Tillräckligt underlag" : "Otillräcklig data"} · ${metric.denominator} rundor${metric.value ? " · " + metric.value : ""}`,
+        `${result.status === "single_match" ? "Observerat i en match" : metric.sufficient ? "Tillräckligt underlag" : "Begränsat underlag"} · ${metric.numerator ?? "?"}/${metric.denominator} rundor${metric.value ? " · " + metric.value : ""}`,
       ),
     );
   }
+  if (result.latest_match?.played_at)
+    dialog.append(
+      element(
+        "p",
+        "Matchdatum: " +
+          new Date(result.latest_match.played_at).toLocaleString("sv-SE"),
+      ),
+    );
+  for (const note of result.latest_match?.limitations || [])
+    dialog.append(element("p", note));
   dialog.append(
     dl,
     element(
@@ -295,7 +313,10 @@ function place(
     host = undefined as any;
   }
 
-  if (!settings.insufficient && result.status !== "ready") {
+  if (
+    !settings.insufficient &&
+    !["ready", "single_match"].includes(result.status)
+  ) {
     host?.remove();
     return;
   }
@@ -549,6 +570,7 @@ async function refresh(force = false) {
     positionLauncher();
     if (!settings.enabled) {
       clearRows();
+      teamDemos.clear();
       return;
     }
     const epoch = ++generation;
@@ -596,6 +618,7 @@ async function refresh(force = false) {
       });
       const meta = metadata!;
       const selected = selectedMap(meta);
+      teamDemos.update(meta, selected, maps[selected || ""]?.name || "", match);
 
       // Identity lookup never delays cached scouting. Legacy IDs migrate when
       // a verified mapping exists; new links are retried without a page reload.
@@ -763,7 +786,7 @@ function startLobby() {
     if (
       records.every((r) =>
         (r.target as Element).closest?.(
-          "#esplay-scout-root,.esplay-scout-inline",
+          "#esplay-scout-root,.esplay-scout-inline,.esplay-scout-team-actions",
         ),
       )
     )
@@ -777,6 +800,7 @@ function startLobby() {
 }
 
 function stopLobby() {
+  teamDemos.clear();
   generation++;
   controller?.abort();
   if (currentPath) {
@@ -825,7 +849,7 @@ function startSite() {
     if (
       records.every((r) =>
         (r.target as Element).closest?.(
-          "#esplay-scout-root,.esplay-scout-inline",
+          "#esplay-scout-root,.esplay-scout-inline,.esplay-scout-team-actions",
         ),
       )
     )

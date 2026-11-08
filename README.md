@@ -1,6 +1,6 @@
 # Scout för Esplay
 
-Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.5.2.
+Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.6.0.
 
 ## Vad som fungerar
 
@@ -10,7 +10,7 @@ Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte 
 - Valfri lokal demoanalys, deduplicerad importkö, bevakad importmapp och aktivt vald delning av verifierade Esplay-importer. Råa demos och röster laddas inte upp.
 - Kompatibilitet med Esplay Enhancer; inställningsknappen dockar under dess panel och får egen topposition utan Enhancer.
 
-Automatisk fjärrhämtning av **nya** demos ingår ännu inte i denna pilot. Underlag saknas ibland; Scout gissar inte aggression, re-peek eller taktiska rotationer. Installationsguiden kan slutföras utan tio filer.
+Med lagknapparna i lobbyn kan du hämta **en senaste tillgänglig demo per spelare på vald karta**, inom Esplays åtkomst och kvoter. Kräver den anslutna analystjänsten. En match visas som en avgränsad observation, inte ett etablerat spelmönster. Se [0.6.0](docs/RELEASE-0.6.0.md). Underlag saknas ibland; Scout gissar inte aggression, re-peek eller taktiska rotationer. Installationsguiden kan slutföras utan tio filer.
 
 ## Använda piloten
 

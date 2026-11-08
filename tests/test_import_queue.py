@@ -16,7 +16,7 @@ def test_deduplicate_50_references_36_matches_20_known(client):
   d=fixture();d.update(source='esplay',source_id=ref(i)['match_id']);assert client.post('/api/import/json',json=d).status_code==200
  r=plan(client,[ref(i%36) for i in range(50)],opponents=[str(76561198000000001+i) for i in range(5)]).json()
  assert len(r['new_jobs'])==16 and len(q.list())==16
- assert r['history_status']=='not_implemented'
+ assert r['history_status']=='local_only'
 
 def test_persistent_import_restart_and_profile_update(client):
  q=client.app.state.import_queue;plan(client,[ref(1)])

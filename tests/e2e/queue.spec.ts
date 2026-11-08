@@ -4,7 +4,7 @@ test('importkön visar tillståndsgräns, sparar inställningar och hanterar fil
  await page.route('**/api/pipeline',r=>r.fulfill({json:state}));
  await page.route('**/api/pipeline/options',async r=>{Object.assign(state.options,r.request().postDataJSON());await r.fulfill({json:state.options});});
  await page.route('**/api/pipeline/jobs/Synthetic123/file',r=>{state.jobs[0].status='complete';state.jobs[0].reason='';return r.fulfill({json:state.jobs[0]});});
- await page.goto('/#queue');await expect(page.getByRole('heading',{name:'Din importkö.'})).toBeVisible();await expect(page.getByText('Automatisk fjärrhämtning ingår ännu inte i piloten.',{exact:false})).toBeVisible();
+ await page.goto('/#queue');await expect(page.getByRole('heading',{name:'Din importkö.'})).toBeVisible();await expect(page.getByText('Använd ”Hämta demos” vid Lag A eller Lag B',{exact:false})).toBeVisible();
  await page.getByRole('button',{name:'Pausa kön',exact:true}).click();await expect(page.getByRole('button',{name:'Återuppta kön',exact:true})).toBeVisible();
  await page.getByLabel('Antal samtidiga analyser').selectOption('2');expect(state.options.concurrency).toBe(2);
  await page.getByLabel('Matchfil för Synthetic123').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from('{}')});await expect(page.getByRole('status')).toContainText('Scouting uppdaterad');

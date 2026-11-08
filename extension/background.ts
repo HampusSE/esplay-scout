@@ -58,15 +58,28 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       "pipelinePlan",
       "pipelineStatus",
       "pipelineOptions",
+      "pipelinePrepareLatest",
+      "pipelineDownload",
+      "pipelineReleaseLatest",
     ].includes(message?.type)
   )
     return;
   let path = message.type === "playerList" ? "/players" : "/maps";
-  const mutation =
-    message.type === "pipelinePlan" || message.type === "pipelineOptions";
+  const mutation = [
+    "pipelinePlan",
+    "pipelineOptions",
+    "pipelinePrepareLatest",
+    "pipelineDownload",
+    "pipelineReleaseLatest",
+  ].includes(message.type);
   if (message.type === "pipelineStatus") path = "/pipeline";
   if (message.type === "pipelinePlan") path = "/pipeline/plan";
   if (message.type === "pipelineOptions") path = "/pipeline/options";
+  if (message.type === "pipelinePrepareLatest")
+    path = "/pipeline/prepare-latest";
+  if (message.type === "pipelineDownload") path = "/pipeline/download";
+  if (message.type === "pipelineReleaseLatest")
+    path = "/pipeline/release-latest";
   if (message.type === "scout") {
     if (!/^(esplay:\d{1,12}|\d{17})$/.test(message.player_id)) {
       reply({ ok: false });
@@ -171,9 +184,15 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     .catch(async () =>
       reply({
         ok: false,
-        error: (await cloudConnection())
-          ? "Molnåtkomsten kunde inte användas. Kontrollera din anslutning i Scout-dashboarden."
-          : "Anslut Scout i dashboarden för att se scouting.",
+        error: [
+          "pipelinePrepareLatest",
+          "pipelineDownload",
+          "pipelineStatus",
+        ].includes(message.type)
+          ? "Analystjänsten kunde inte slutföra begäran. Kontrollera anslutningen och analyskön i dashboarden."
+          : (await cloudConnection())
+            ? "Molnåtkomsten kunde inte användas. Kontrollera din anslutning i Scout-dashboarden."
+            : "Anslut Scout i dashboarden för att se scouting.",
       }),
     )
     .finally(() => {

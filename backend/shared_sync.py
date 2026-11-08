@@ -106,6 +106,18 @@ class SharedSync:
    if not packet.get('reusable',True) or packet.get('geometry_version')!=geometry_version(packet.get('map')):return None
    self.ingest(packet);return packet
   except Exception:return None
+ def reuse_provider(self,mid,map_name,players):
+  if not self.configured:return None
+  try:
+   packet=self.request('/v1/sources/'+mid)
+   if packet.get('provider_id')!=mid or packet.get('map')!=map_name:return None
+   if not packet.get('reusable',False) or packet.get('geometry_version')!=geometry_version(map_name):return None
+   if not set(players)<={o.get('player_id') for o in packet.get('observations',[])}:return None
+   if not packet.get('played_at'):
+    from .demo_downloads import match_date
+    packet={**packet,'played_at':match_date(mid)}
+   self.ingest(packet);return packet
+  except Exception:return None
  def refresh(self,player,map_name):
   if player.startswith('esplay:'):
    d=self.request('/v1/identities?'+urlencode({'ids':player[7:]}))
@@ -151,6 +163,36 @@ class SharedSync:
    row=db.get(SyncOutboxRow,mid)
    if row and row.status=='waiting_source':row.status='pending';row.reason=None
   self.wake.set()
+ def enqueue_reused(self,packet,links):
+  if not self.configured or not self.rights or not self.consent():return
+  ids={o['player_id'] for o in packet['observations']}
+  payload={k:packet[k] for k in ('match_hash','provider_id','analysis_version','map','played_at','geometry_version')}
+  payload.update(analysis_revision=packet.get('analysis_revision',1),observations=[{k:o[k] for k in ('player_id','round','side','metric','value','x','y','z') if k in o} for o in packet['observations']],identities=[{'esplay_id':link['esplay_id'],'steam_id':link['player_id'],'proof_hash':hashlib.sha256(link['source_url'].encode()).hexdigest()} for link in links if link['player_id'] in ids])
+  with self.sessions.begin() as db:
+   key='reused-contribution:'+packet['provider_id'];row=db.get(PipelineStateRow,key)
+   previous={i['esplay_id']:i for i in (row.data.get('payload',{}).get('identities',[]) if row else [])}
+   previous.update({i['esplay_id']:i for i in payload['identities']});payload['identities']=list(previous.values())
+   if row:row.data={'payload':payload,'attempts':0,'next_attempt':0}
+   else:db.add(PipelineStateRow(key=key,data={'payload':payload,'attempts':0,'next_attempt':0}))
+  self.wake.set()
+ def publish_reused(self):
+  with self.sessions() as db:
+   row=next((r for r in db.scalars(select(PipelineStateRow).where(PipelineStateRow.key.like('reused-contribution:%'))) if r.data.get('payload') and r.data.get('next_attempt',0)<=time.time() and r.data.get('attempts',0)<8),None)
+   if not row:return
+   key=row.key;payload=row.data['payload']
+  if not self.consent():return
+  try:
+   self.request('/v1/contributions',{**payload,'consent_version':CONSENT_VERSION,'rights_reference':self.rights})
+   with self.sessions.begin() as db:
+    row=db.get(PipelineStateRow,key)
+    if row and row.data.get('payload')==payload:db.delete(row)
+   self.last_success=time.time();self.last_error=None
+  except Exception:
+   with self.sessions.begin() as db:
+    row=db.get(PipelineStateRow,key)
+    if row:
+     attempts=row.data.get('attempts',0)+1;row.data={**row.data,'attempts':attempts,'next_attempt':time.time()+min(86400,30*2**attempts)}
+   self.last_error='Verifierade identitetskopplingar väntar på delning.'
  def seed_outbox(self):
   with self.sessions.begin() as db:
    marker=db.get(PipelineStateRow,'shared_analysis_revision')
@@ -165,7 +207,7 @@ class SharedSync:
   if not self.configured or not self.rights or not self.consent():return
   with self.sessions() as db:
    row=db.scalar(select(SyncOutboxRow).where(SyncOutboxRow.status.in_(['pending','retry']),SyncOutboxRow.next_attempt<=time.time()).order_by(SyncOutboxRow.match_id))
-   if not row:return
+   if not row:return self.publish_reused()
    mid=row.match_id
   try:
    packet=self.payload(mid)

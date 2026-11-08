@@ -30,7 +30,7 @@ def test_compact_summary_requires_verified_identity_and_samples(client):
     link={'esplay_id':'123','player_id':'76561198000000001','source_url':'https://esplay.com/u/SyntheticVerifiedProfile'}
     assert client.post('/api/identities',json=link).status_code==200
     result=client.get('/api/scouting?player_id=esplay:123&map=de_test').json()
-    assert result['text']=='Otillräcklig kartdata'
+    assert result['text']=='Ingen mätbar observation på vald sida'
     assert result['tags']==[] and result['matches']==1 and result['updated_at']
     assert result['metrics'] and all('evidence' not in m for m in result['metrics'])
     assert all(not m['sufficient'] for m in result['metrics'])

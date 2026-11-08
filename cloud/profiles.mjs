@@ -18,7 +18,13 @@ export function metricCounts(observations, player) {
   }
   return [...result.values()];
 }
-export function compactProfile(matches, side, now = Date.now()) {
+export function compactProfile(
+  matches,
+  side,
+  now = Date.now(),
+  singleOnly = false,
+  mapName = "kart",
+) {
   const groups = new Map();
   for (const match of matches) {
     for (const metric of JSON.parse(match.metrics || "[]")) {
@@ -87,12 +93,22 @@ export function compactProfile(matches, side, now = Date.now()) {
     .map((m) => m.played_at)
     .filter(Boolean)
     .sort();
+  const latest = singleOnly ? null : singleMatchReport(matches, side, mapName);
+  const fallback = !tags.length && latest?.tags.length;
   return {
-    status: metrics.some((m) => m.sufficient) ? "ready" : "insufficient",
-    text: tags.join(" · ") || "Otillräcklig kartdata",
-    tags,
-    metrics,
-    matches: Math.max(0, ...metrics.map((m) => m.matches)),
+    status: fallback
+      ? "single_match"
+      : metrics.some((m) => m.sufficient)
+        ? "ready"
+        : "insufficient",
+    text: fallback
+      ? latest.text
+      : tags.join(" · ") || "Ingen mätbar observation på vald sida",
+    tags: fallback ? latest.tags : tags,
+    metrics: fallback ? latest.metrics : metrics,
+    matches: fallback ? 1 : Math.max(0, ...metrics.map((m) => m.matches)),
+    latest_match: latest,
+    ...(fallback ? { notice: "1 match · inget fastställt spelmönster" } : {}),
     freshness: !dates.length
       ? "unknown"
       : now - Date.parse(dates.at(-1)) > 30 * 86400000
@@ -106,6 +122,55 @@ export function compactProfile(matches, side, now = Date.now()) {
       )
       .sort()
       .at(-1),
+  };
+}
+export function singleMatchReport(matches, side, mapName) {
+  if (!matches.length) return null;
+  const dated = matches.every((m) => m.played_at);
+  const latest = [...matches].sort((a, b) =>
+    String(dated ? b.played_at : b.created_at).localeCompare(
+      String(dated ? a.played_at : a.created_at),
+    ),
+  )[0];
+  const metrics = compactProfile([latest], side, Date.now(), true)
+    .metrics.filter((m) => m.value !== null)
+    .map((m) => ({
+      ...m,
+      sufficient: false,
+      confidence: "En match · observation, inte spelmönster",
+    }));
+  const positions = metrics.filter((m) => m.metric.startsWith("position_"));
+  const position =
+    positions.find((m) => m.metric === "position_20s") ||
+    positions.find((m) => m.metric === "position_10s") ||
+    positions[0];
+  const duel = metrics.find((m) => m.metric === "opening_duel");
+  const damage = metrics.find((m) => m.metric === "damage_0_20s");
+  const parts = [];
+  if (position)
+    parts.push(
+      `${position.value} vid ${position.metric.slice(9, -1)} s: ${position.numerator}/${position.denominator} rundor`,
+    );
+  if (duel)
+    parts.push(`Första duellen: ${duel.numerator}/${duel.denominator} rundor`);
+  if (!parts.length && damage)
+    parts.push(
+      `Skada inom 20 s: ${damage.numerator}/${damage.denominator} rundor`,
+    );
+  const prefix = dated
+    ? `Senaste ${mapName}-matchen i underlaget`
+    : `Senast analyserade ${mapName}-matchen`;
+  return {
+    scope: dated ? "latest_known_match" : "latest_analyzed_match",
+    source_id: latest.provider_id || latest.source_id || null,
+    played_at: latest.played_at,
+    metrics,
+    tags: parts.length ? [prefix + ": " + parts[0], ...parts.slice(1)] : [],
+    text: prefix + ": " + parts.join(" · "),
+    limitations: [
+      "En match visar vad som observerades, inte hur spelaren brukar spela.",
+      "Endast mätbara rundor ingår; delade observationer kan vara partiella.",
+    ],
   };
 }
 export async function lobbyProfiles(db, ids, map, side) {
@@ -138,7 +203,7 @@ export async function lobbyProfiles(db, ids, map, side) {
       await db
         .prepare(
           `WITH recent AS (
-      SELECT p.player_id,p.metrics,m.played_at,COALESCE(m.updated_at,m.created_at) AS created_at,
+      SELECT p.player_id,p.metrics,m.provider_id,m.id AS source_id,m.played_at,COALESCE(m.updated_at,m.created_at) AS created_at,
       ROW_NUMBER() OVER(PARTITION BY p.player_id ORDER BY m.played_at DESC,m.created_at DESC) AS rank
       FROM match_players p JOIN matches m ON m.id=p.match_id
       WHERE p.player_id IN (${players.map(() => "?").join(",")}) AND p.map=? AND m.analysis_version=1
@@ -168,7 +233,13 @@ export async function lobbyProfiles(db, ids, map, side) {
         return [
           id,
           matches.length
-            ? compactProfile(matches, side)
+            ? compactProfile(
+                matches,
+                side,
+                Date.now(),
+                false,
+                map.replace(/^de_/, "").replace(/^./, (c) => c.toUpperCase()),
+              )
             : { status: "missing", text: "Ingen delad kartdata" },
         ];
       }),

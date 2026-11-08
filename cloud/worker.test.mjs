@@ -4,6 +4,66 @@ import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
 import { administrationSql } from "./admin.mjs";
 import worker, { digest, validatePacket } from "./worker.mjs";
+import { compactProfile, metricCounts } from "./profiles.mjs";
+
+test("en kartmatch ger en avgränsad rapport utan att sänka gränsen för spelmönster", () => {
+  const p = packet();
+  const match = {
+    provider_id: "HqNMKdNpvGHh",
+    played_at: p.played_at,
+    created_at: "2026-11-08 10:00:00",
+    metrics: JSON.stringify(metricCounts(p.observations, "76561198000000001")),
+  };
+  const report = compactProfile([match], "ct", Date.now(), false, "Mirage");
+  assert.equal(report.status, "single_match");
+  assert.match(report.text, /Senaste Mirage-matchen i underlaget/);
+  assert.equal(report.matches, 1);
+  assert.ok(report.metrics.every((m) => !m.sufficient));
+  assert.match(report.notice, /inget fastställt spelmönster/);
+  const old = {
+    ...match,
+    provider_id: "HpRFnHfVjCBQ",
+    played_at: "2026-01-01T10:00:00Z",
+  };
+  assert.equal(
+    compactProfile([old, match], "ct").latest_match.source_id,
+    match.provider_id,
+  );
+  assert.equal(
+    compactProfile([{ ...match, played_at: null }], "ct").latest_match.scope,
+    "latest_analyzed_match",
+  );
+});
+
+test("käll-ID återanvänder analys före nedladdning och tillåter endast bidragsgivare", async () => {
+  const { db, env } = await fixture();
+  const p = packet();
+  p.provider_id = "HqNMKdNpvGHh";
+  assert.equal(
+    (await worker.fetch(req("/v1/contributions", p), env)).status,
+    201,
+  );
+  const response = await worker.fetch(req("/v1/sources/" + p.provider_id), env);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.match_hash, p.match_hash);
+  assert.equal(data.provider_id, p.provider_id);
+  assert.equal(
+    (
+      await worker.fetch(
+        req("/v1/sources/" + p.provider_id, null, "synthetic-reader-token"),
+        env,
+      )
+    ).status,
+    403,
+  );
+  assert.equal((await worker.fetch(req("/v1/sources/bad"), env)).status, 400);
+  assert.equal(
+    (await worker.fetch(req("/v1/sources/HpRFnHfVjCBQ"), env)).status,
+    404,
+  );
+  db.close();
+});
 function adapter(db) {
   return {
     prepare(sql) {

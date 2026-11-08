@@ -58,6 +58,12 @@ type Profile = {
   summary: string[];
   status: string;
   unsupported: string[];
+  latest_match?: {
+    scope: string;
+    played_at?: string;
+    tags: string[];
+    limitations: string[];
+  };
 };
 type Point = {
   player_id: string;
@@ -962,6 +968,26 @@ function Report({
             <li key={s}>{s}</li>
           ))}
         </ul>
+      ) : profile.latest_match?.tags.length ? (
+        <div className="insufficient">
+          <span>
+            {profile.latest_match.scope === "latest_known_match"
+              ? "Senaste kartmatchen i underlaget"
+              : "Senast analyserade kartmatchen"}{" "}
+            · 1 match
+          </span>
+          {profile.latest_match.played_at && (
+            <p>
+              {new Date(profile.latest_match.played_at).toLocaleString("sv-SE")}
+            </p>
+          )}
+          <ul>
+            {profile.latest_match.tags.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+          <p>Observerat i en match; inget fastställt spelmönster.</p>
+        </div>
       ) : (
         <div className="insufficient">
           <span>Otillräcklig data</span>

@@ -20,6 +20,8 @@ type State = {
   };
 };
 const labels: Record<string, string> = {
+  awaiting_link: "Inväntar Esplays demolänk",
+  downloading: "Hämtar demofil",
   waiting_file: "Inväntar din matchfil",
   queued: "Köad",
   running: "Analyserar",
@@ -103,10 +105,10 @@ export function QueueView() {
       />
       <Panel>
         <p className="notice">
-          Automatisk fjärrhämtning ingår ännu inte i piloten. Öppna matchen och
-          ladda ner filen inom ditt kontos gränser; välj sedan filen här. Ingen
-          Premium-data hämtas och inga nedladdningskvoter förbrukas av den
-          lokala kön.
+          Använd ”Hämta demos” vid Lag A eller Lag B i Esplays matchlobby för
+          att hämta en senaste tillgänglig kartmatch per spelare. Analystjänsten
+          måste vara igång. Esplays inloggning, abonnemang och kvoter gäller;
+          redan analyserade matcher återanvänds. Du kan även välja en fil här.
         </p>
         <div className="filters">
           <input

@@ -1,6 +1,4 @@
-"""Persistent local import orchestration. No remote downloader is enabled.
-Esplay history/replay collection requires provider permission; local artifacts do not.
-"""
+"""Persistent import orchestration; authenticated download requests stay in Esplay."""
 import hashlib, os, time, threading, logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -70,10 +68,10 @@ class ImportQueue:
                 if row:
                     row.players=sorted(set(row.players)|set(opponents));row.priority=max(row.priority,100 if ref.get('map')==map_name else 0);continue
                 if len(sufficient)==len(opponents) and opponents:continue
-                values=dict(match_id=mid,map=ref.get('map'),played_at=ref.get('played_at'),status='waiting_file',priority=100 if ref.get('map')==map_name else 0,updated_at=now,players=list(opponents),reason='provider_permission_required',attempts=0,next_attempt=0)
+                values=dict(match_id=mid,map=ref.get('map'),played_at=ref.get('played_at'),status='waiting_file',priority=100 if ref.get('map')==map_name else 0,updated_at=now,players=list(opponents),reason='manual_file_required',attempts=0,next_attempt=0)
                 created=db.execute(insert(Job).values(**values).on_conflict_do_nothing(index_elements=['match_id']))
                 if created.rowcount:queued.append(mid)
-        return {'opponents':opponents,'local_history':history,'history_source':'local_database','known_matches':len(known),'sufficient_players':sufficient,'unlinked_players':missing,'new_jobs':queued,'history_status':'not_implemented','reason':'Automatisk fjärrhämtning ingår ännu inte i piloten. Lokala filer analyseras automatiskt.','jobs':self.list(opponents)}
+        return {'opponents':opponents,'local_history':history,'history_source':'local_database','known_matches':len(known),'sufficient_players':sufficient,'unlinked_players':missing,'new_jobs':queued,'history_status':'local_only','reason':'Den lokala planeringen använder sparad historik. Använd lagknapparna i Esplay för auktoriserad hämtning.','jobs':self.list(opponents)}
     def list(self,players=()):
         with self.sessions() as db:
             rows=db.scalars(select(Job).order_by(Job.priority.desc(),Job.played_at.desc(),Job.updated_at)).all()
@@ -81,13 +79,15 @@ class ImportQueue:
     @staticmethod
     def public(r):
         return {key:getattr(r,key) for key in ('match_id','map','played_at','status','priority','attempts','next_attempt','updated_at','result_id','reason')}
-    def attach(self,mid,source):
+    def attach(self,mid,source,expected_status=None):
         # Only server-owned spool files are accepted, never a path from an HTTP client.
         source=Path(source).resolve()
         if source.parent!=self.folder:raise ValueError('Artifact outside spool')
         with self.sessions.begin() as db:
+            db.connection().exec_driver_sql('BEGIN IMMEDIATE')
             row=db.get(Job,mid)
             if not row:raise KeyError(mid)
+            if expected_status and row.status!=expected_status:raise ValueError('Importens status ändrades')
             if row.status=='complete':return self.public(row)
             if row.status=='running':raise ValueError('Import pågår')
             previous=row.artifact
@@ -121,6 +121,8 @@ class ImportQueue:
     def recover(self):
         with self.sessions.begin() as db:
             db.execute(update(Job).where(Job.status=='running').values(status='queued',reason='recovered_after_restart',updated_at=self.clock()))
+            db.execute(update(Job).where(Job.status=='downloading').values(status='waiting_file',reason='download_link_expired',updated_at=self.clock()))
+            db.execute(update(Job).where(Job.status=='awaiting_link').values(status='waiting_file',reason='download_link_expired',updated_at=self.clock()))
     def claim(self):
         if self.options()['paused']:return None
         with self.sessions.begin() as db:
@@ -152,6 +154,8 @@ class ImportQueue:
                         existing_map=db.get(MatchRow,existing).map
                         if row.map and row.map!=existing_map:raise ValueError('Fel karta i redan importerad demo')
                         row.status='complete';row.result_id=existing;row.map=existing_map;row.updated_at=self.clock();row.reason=None;row.artifact=None
+                        self.record_source(db,mid,existing)
+                    if self.shared:self.shared.enqueue(existing)
                     artifact.unlink(missing_ok=True);return
                 remote=self.shared.reuse(digest) if self.shared else None
                 if remote:
@@ -166,12 +170,17 @@ class ImportQueue:
                 row=db.get(Job,mid)
                 if row.status!='running':return
                 if row.map and match.map!=row.map:raise ValueError('Demofilens karta matchar inte kön')
+                proof=db.get(State,'esplay-source:'+mid)
+                if proof and not {link['player_id'] for link in proof.data.get('links',[])}<={p.id for p in match.players}:raise ValueError('Spelaren saknas i demofilen')
+                from datetime import datetime
+                if row.played_at:match.played_at=datetime.fromisoformat(row.played_at)
             result=self.save(match)
             with self.sessions.begin() as db:
                 row=db.get(Job,mid)
                 # A completed transaction may race with pause/cancel; retain its result
                 # so resume never repeats an already committed import.
                 row.status='complete';row.result_id=result['match']['id'];row.map=match.map;row.updated_at=self.clock();row.reason=None;row.artifact=None
+                self.record_source(db,mid,row.result_id)
             if self.shared:self.shared.enqueue(result['match']['id'])
             artifact.unlink(missing_ok=True)
             log.info('Local import completed')
@@ -179,6 +188,28 @@ class ImportQueue:
             self.fail(mid,'temporary' if isinstance(error,OSError) else error.reason,getattr(error,'retry_after',0))
         except Exception as error:
             self.fail(mid,'invalid_artifact:'+type(error).__name__,permanent=True)
+    def record_source(self,db,mid,result_id):
+        from .demo_downloads import apply_proofs
+        from .database import ObservationRow
+        from .profiles import materialize_profiles
+        job=db.get(Job,mid);match=db.get(MatchRow,result_id)
+        if not match:return
+        if job.map and match.map!=job.map:raise ValueError('Kartan motsäger matchreferensen')
+        if job.played_at and not match.payload.get('played_at'):
+            match.payload={**match.payload,'played_at':job.played_at}
+            for o in db.scalars(select(ObservationRow).where(ObservationRow.match_id==result_id)):
+                o.data={**o.data,'date':job.played_at}
+        apply_proofs(db,mid,{p['id'] for p in match.payload['players']})
+        proof=db.get(State,'esplay-source:'+mid)
+        if proof:
+            import json
+            from .database import SyncOutboxRow
+            signature=hashlib.sha256(json.dumps({'links':sorted(proof.data.get('links',[]),key=lambda link:link['esplay_id']),'played_at':match.payload.get('played_at')},sort_keys=True).encode()).hexdigest()
+            if proof.data.get('applied_signature')!=signature:
+                proof.data={**proof.data,'applied_signature':signature}
+                outbox=db.get(SyncOutboxRow,result_id)
+                if outbox:outbox.status='pending';outbox.attempts=0;outbox.next_attempt=0;outbox.reason=None
+        materialize_profiles(db,{(p['id'],match.map) for p in match.payload['players']})
     def fail(self,mid,reason,retry_after=0,permanent=False):
         with self.sessions.begin() as db:
             row=db.get(Job,mid)

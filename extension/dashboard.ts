@@ -46,6 +46,17 @@ async function profile() {
       ),
       element("p", p.text),
     );
+    if (p.notice) root.append(element("p", p.notice));
+    if (p.latest_match?.played_at)
+      root.append(
+        element(
+          "p",
+          "Matchdatum: " +
+            new Date(p.latest_match.played_at).toLocaleString("sv-SE"),
+        ),
+      );
+    for (const note of p.latest_match?.limitations || [])
+      root.append(element("p", note));
     const metrics = element("div");
     metrics.className = "metrics";
     for (const m of p.metrics || []) {
@@ -55,7 +66,7 @@ async function profile() {
         element("strong", m.value || "Underlag saknas"),
         element(
           "p",
-          `${m.denominator} rundor · ${m.matches || p.matches || 0} matcher · ${m.sufficient ? "Tillräckligt underlag" : "Begränsat underlag"}`,
+          `${m.numerator ?? "?"}/${m.denominator} rundor · ${m.matches || p.matches || 0} matcher · ${p.status === "single_match" ? "Observerat i en match" : m.sufficient ? "Tillräckligt underlag" : "Begränsat underlag"}`,
         ),
       );
       metrics.append(row);

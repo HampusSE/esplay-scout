@@ -1,12 +1,14 @@
-# Chrome Web Store — 0.6.1 förberedd
+# Chrome Web Store — 0.6.1 inskickad
 
-## Kommande 0.6.1
+## Inskickad 0.6.1, 8 november 2026
 
-Lagknappar och en-matchsrapporter är implementerade. Paketet förbereds separat; ingen pågående granskning av 0.5.2 återkallas för denna funktion. Se [releasekontrollen](RELEASE-0.6.0.md).
+Google har tagit emot version 0.6.1 med status **Pending review** och automatisk publicering efter godkännande. Distributionen förblir kostnadsfri och olistad. Den tidigare granskningen av 0.5.2 avbröts på operatörens uttryckliga begäran att uppdatera butiken till 0.6.1. Den redan publicerade 0.5.1-versionen ligger kvar tills den nya versionen godkänns.
+
+Butiksgalleriet innehåller exakt en ny bild, baserad på operatörens bildreferens. Samma motiv används som liten förhandsvisningsbild. Butiksbeskrivningen är uppdaterad för automatisk Steam-koppling och en kartdemo per lagspelare. Ikon och titel är oförändrade. Se [releasekontroll](RELEASE-0.6.1.md), [exakt butikstext](store-description-0.6.1.txt) och [bildfiler med prompt](../assets/store/README.md).
 
 ## Uppdatering 0.5.2, 8 november 2026
 
-0.5.1 är godkänd och publicerad som olistad. Rättningen 0.5.2 är inskickad och visar Pending review, med automatisk publicering efter godkännande. Dashboarden öppnas nu i tillägget och molnläsning kräver ingen lokal tjänst. Se [releasekontrollen](RELEASE-0.5.2.md).
+0.5.1 är godkänd och publicerad som olistad. Rättningen 0.5.2 skickades tidigare in med automatisk publicering efter godkännande. Dess granskning ersattes av 0.6.1 den 8 november. Dashboarden öppnas nu i tillägget och molnläsning kräver ingen lokal tjänst. Se [releasekontrollen](RELEASE-0.5.2.md).
 
 ## Ursprunglig inskickning, 7 november 2026
 
@@ -34,7 +36,7 @@ Titeln ändrades på operatörens begäran till exakt **Scout för Esplay**. Pak
 - Support och dataskydd: seeberghampus@gmail.com (operatörens uttryckligen valda offentliga kontakt).
 - ZIP: `release/esplay-scout-0.6.1.zip`; SHA-256 i intilliggande fil. Manifestet ligger i arkivets rot.
 - Ikoner: 16, 32, 48 och 128 px; egen vektorkälla i `extension/icons/source.svg`.
-- Skärmbilder: `release/store/01-lobby.png` och `02-settings.png`, 1280 × 800. Bilderna använder uttryckligt märkta demonstrationsdata, inga privata namn eller matcher.
+- Galleribild: `assets/store/scout-brand-0.6.1.png`, 1280 × 800, RGB PNG. En enda varumärkesbild ersätter de två tidigare demonstrationsbilderna. Samma motiv används i `scout-small-promo-0.6.1.png`, 440 × 280. Inga spelarnamn eller matchuppgifter ingår.
 
 ## Förslag till lång beskrivning
 

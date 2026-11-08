@@ -17,8 +17,16 @@ Endast stabila ID:n och verifieringstid sparas i tilläggets lokala cache: högs
 - Webbläsartester omfattar automatisk koppling av båda lagen, namnbyte, direkt SteamID64-läsning, varm cache utan profilhämtning eller upprepade lagringsskrivningar, 429 och Retry-After samt avvisning av fel profil-ID och ogiltiga Steam-ID:n. Tidigare kontroller av lagidentifiering och demohämtning ingår också.
 - Brave kunde inte kontrolleras eller laddas om via datorverktyget eftersom verktyget inte kunde verifiera dess aktuella adress. Ingen annan teknik användes för att styra Brave.
 
-För en befintlig uppackad installation: öppna `brave://extensions`, ladda om **Scout för Esplay** och ladda sedan om Esplay-fliken. Därefter sker uppslagen automatiskt i varje lobby. Web Store-installationer behöver motsvarande publicerade uppdatering; 0.6.1-paketet byggs separat från den pågående granskningen av 0.5.2.
+För en befintlig uppackad installation: öppna `brave://extensions`, ladda om **Scout för Esplay** och ladda sedan om Esplay-fliken. Därefter sker uppslagen automatiskt i varje lobby. Web Store-installationer får uppdateringen när Google har godkänt 0.6.1. Versionen är inskickad med automatisk publicering som kostnadsfri, olistad pilot; den tidigare granskningen av 0.5.2 har ersatts.
 
 31 webbläsartester passerade i ren miljö; ett separat privat demotest hoppades över. 19 molntester, strikt TypeScript-kontroll och produktionsbygge passerade.
 
 Paket: `release/esplay-scout-0.6.1.zip`, 17 tillåtna filer, 42 241 byte. SHA-256: `c2c9b11c91c0c84b329a1746b551b75e01373a40093cc4480b0e1d4f6a4ee078`.
+
+## Butiksuppdatering 8 november
+
+Paketets SHA-256 verifierades före uppladdning. Googles paketvy visade utkast 0.6.1 och fortsatt publicerad 0.5.1. Den sparade butikssidan kontrollerades efter omladdning: exakt en galleribild, en liten förhandsvisningsbild med samma motiv och uppdaterad svensk beskrivning. Båda PNG-exporterna har kontrollerade pixelmått och RGB-format utan alfakanal. Titel och ikon behålls.
+
+Den slutliga dialogen hade automatisk publicering markerad. Google bekräftade **Item submitted** och **Pending review**. Detta är mottagen granskning, inte ett godkännande eller en redan publicerad uppdatering. Ingen ny integritetsdeklaration eller åtkomstnyckel behövde anges i detta flöde.
+
+Bekräftelsebild finns i projektets `release/store-0.6.1/review-submitted.png`; kompakt version i `review-submitted-compact.png`. Bildfiler och den kreativa prompten är sparade i `assets/store/`. Web Store-fliken lämnades öppen på granskningsutkastet.

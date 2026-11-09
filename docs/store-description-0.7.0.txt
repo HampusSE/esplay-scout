@@ -1,0 +1,16 @@
+Förbered nästa CS2-match med tillgänglig scouting direkt i Esplays matchlobby. Scout visar observationer för den valda kartan och CT/T-sidan under spelarnas namn.
+
+• Steam-kopplingar verifieras automatiskt för båda lagen via stabila konto-ID:n, även efter namnbyte.
+• Sparad scouting visas före matchstart och uppdateras utan manuell omladdning, även medan nya demos analyseras.
+• Vid Lag A och Lag B kan du välja ”Hämta demos”. Scout väljer en senaste tillgänglig kartmatch per spelare och återanvänder redan analyserade matcher.
+• En match visas som en avgränsad observation med matchdatum och antal mätbara rundor, inte som ett fastställt spelmönster. Återkommande mönster kräver större underlag.
+
+Denna version är en begränsad, olistad pilot. Gemensam scouting kräver personlig pilotåtkomst. Dashboarden och sparad molnscouting fungerar utan lokal Python-tjänst. Hämtning, import och analys av nya demos kräver den separata lokala analystjänsten. Esplays inloggning, abonnemang och nedladdningskvoter gäller. Import och delning är frivilliga.
+
+Scout visar bara vad underlaget stöder. Saknas mätbara observationer framgår det. Aggression, re-peek och taktiska rotationer gissas inte.
+
+Scout är ett fristående projekt. Det är inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.
+
+Kom igång: öppna Scout-dashboarden i tillägget och aktivera din personliga pilotåtkomst med en inbjudningskod. Befintliga läsanslutningsfiler fungerar också. Aktivera den lokala analystjänsten om du vill hämta och analysera fler matchfiler.
+
+Version 0.7.0 förenklar personlig aktivering och förtydligar kontobundna kvotfel. Central demoanalys är under införande och ännu inte aktiverad. Sparad molnscouting och lokal analys fungerar oberoende av detta. Om central analys senare görs tillgänglig krävs ett separat, uttryckligt godkännande i tillägget före användning.

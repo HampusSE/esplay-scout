@@ -92,4 +92,6 @@ har införts. Ett kontos nekade hämtning släpper dess reservation; andra konto
 ska kunna fortsätta. Sparad scouting är oberoende av ny demoinsamling.
 
 Se [Google Cloud-piloten](../deploy/gcp/README.md) för drift och provkredit.
-0.7.0 ska inte skickas till Web Store innan serverhämtning och lobbytest är klara.
+Operatören begärde därefter uttryckligen inskickning av 0.7.0 som begränsad pilot
+innan dessa kontroller. Google har tagit emot versionen för granskning. Central
+hämtning är fortsatt avstängd och begränsningen framgår av butikstexten.

@@ -1,4 +1,19 @@
-# Chrome Web Store — 0.6.1 inskickad
+# Chrome Web Store — 0.7.0 inskickad
+
+## Inskickad 0.7.0, 9 november 2026
+
+Google har bekräftat **Your extension was submitted for review**, **Item submitted**
+och **Pending review**. Automatisk publicering efter godkännande är markerad.
+Distributionen förblir kostnadsfri och olistad. Paketvyn verifierade utkast 0.7.0
+mot nu publicerad 0.6.1. Inga nya manifestbehörigheter infördes.
+
+Butikstexten är sparad och verifierad från en separat flik: kodaktivering,
+kontobunden kvothantering och fortsatt krav på lokal analystjänst för nya demos.
+Den ännu avstängda centrala hämtningen beskrivs uttryckligen som under införande.
+Operatören bad att skicka denna begränsade pilot nu trots kvarvarande servertest.
+Se [releasekontroll](RELEASE-0.7.0.md) och [exakt butikstext](store-description-0.7.0.txt).
+Titel, ikon och befintlig enda galleribild behölls. Bekräftelsebild:
+`release/store-0.7.0/review-submitted.png` (lokal, inte i Git).
 
 ## Inskickad 0.6.1, 8 november 2026
 

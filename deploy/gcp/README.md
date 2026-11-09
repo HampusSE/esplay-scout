@@ -53,7 +53,9 @@ Operatörens SDK-konfiguration, SSH-nycklar och säkerhetskopior hålls utanför
 3. Starta Compose, aktivera `CENTRAL_ANALYSIS_ENABLED`, verifiera heartbeat och
    ett riktigt behörigt hämtnings-/publiceringsflöde. Kontrollera att en annan
    medlem får resultatet utan lokal tjänst och att scouting visas före matchstart.
-4. Granska butikens datadeklaration och skicka först därefter den nya versionen.
+4. Granska butikens datadeklaration före aktivering. Operatören begärde att
+   0.7.0 skickas tidigare som begränsad pilot med central hämtning avstängd;
+   Google tog emot versionen för granskning den 9 november.
 
 `CENTRAL_ANALYSIS_ENABLED=false` markerar denna ännu ofärdiga driftsättning.
 Esplays personliga kvoter ändrar aldrig flaggan. Kvotfel ska släppa den aktuella

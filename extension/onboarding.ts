@@ -45,7 +45,7 @@ void (async () => {
     "cloud-state",
     saved.scoutCloudConnection
       ? "En personlig molnanslutning finns sparad. Öppna dashboarden för att kontrollera åtkomsten."
-      : "Ingen molnanslutning finns ännu. Importera din personliga läsfil för att se scouting utan lokal analys.",
+      : "Ange din personliga aktiveringskod ovan för att ansluta Scout.",
   );
   try {
     const s = await local<{ configured: boolean; consent: boolean }>(

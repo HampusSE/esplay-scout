@@ -1,5 +1,10 @@
 import mapRegistry from "../cloud/maps.json";
 import { cloudConnection, cloudRead, clearCloudCache } from "./cloud-client";
+import {
+  centralAvailable,
+  centralPipeline,
+  CENTRAL_CONSENT,
+} from "./central-client";
 const base = "http://127.0.0.1:8000/api";
 let localToken: string | undefined;
 let localUnavailableUntil = 0;
@@ -27,7 +32,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
           })
         ).ok;
       } catch {}
-      reply({ ok: true, data: { cloud, local } });
+      const central = await centralAvailable();
+      const consent = await chrome.storage.local.get("scoutCentralConsent");
+      reply({
+        ok: true,
+        data: {
+          cloud,
+          local,
+          central,
+          centralConsent: consent.scoutCentralConsent === CENTRAL_CONSENT,
+        },
+      });
     })().catch(() =>
       reply({ ok: false, error: "Anslutningen kunde inte kontrolleras" }),
     );
@@ -37,6 +52,20 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
     reply({ ok: true });
     return;
+  }
+  if (
+    message?.analysisMode === "central" &&
+    [
+      "pipelineStatus",
+      "pipelinePrepareLatest",
+      "pipelineDownload",
+      "pipelineReleaseLatest",
+    ].includes(message.type)
+  ) {
+    void centralPipeline(message)
+      .then((data) => reply({ ok: true, data }))
+      .catch((error: Error) => reply({ ok: false, error: error.message }));
+    return true;
   }
   if (message?.type === "clearScoutCache") {
     clearCloudCache();

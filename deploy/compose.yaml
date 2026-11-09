@@ -1,0 +1,29 @@
+services:
+  analyzer:
+    build:
+      context: ..
+      dockerfile: deploy/analyzer.Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10001:10001"
+    mem_limit: 6g
+    cpus: 2
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=1073741824,mode=1777
+    env_file: analyzer.env
+    environment:
+      SCOUT_ANALYZER_TOKEN_FILE: /run/secrets/analyzer_token
+      SCOUT_MAP_PACKS: /maps
+    secrets: [analyzer_token]
+    volumes:
+      - ./map-packs:/maps:ro
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+secrets:
+  analyzer_token:
+    file: ./analyzer-token.txt

@@ -24,6 +24,10 @@ jobs:
       - run: npm run build
       - run: npm run test:e2e
       - run: python scripts/package-extension.py
+      - name: Kontrollera central analystjänst på Linux
+        run: |
+          docker build --tag scout-analyzer:ci --file deploy/analyzer.Dockerfile .
+          docker run --rm --network none --read-only --tmpfs /tmp scout-analyzer:ci python -c "from backend.central_worker import analyze; from demoparser2 import DemoParser; print('central_import_ok')"
       - uses: actions/upload-artifact@v4
         with:
           name: scout-extension

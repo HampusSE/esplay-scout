@@ -1,6 +1,6 @@
 # Scout för Esplay
 
-Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Version 0.6.1.
+Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Utvecklingsversion 0.7.0. Central analys är ännu inte aktiverad i drift.
 
 ## Vad som fungerar
 
@@ -14,6 +14,11 @@ Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte 
 Med lagknapparna i lobbyn kan du hämta **en senaste tillgänglig demo per spelare på vald karta**, inom Esplays åtkomst och kvoter. Kräver den anslutna analystjänsten. En match visas som en avgränsad observation, inte ett etablerat spelmönster. Se [0.6.0](docs/RELEASE-0.6.0.md). Underlag saknas ibland; Scout gissar inte aggression, re-peek eller taktiska rotationer. Installationsguiden kan slutföras utan tio filer.
 
 ## Använda piloten
+
+Utvecklingsversion 0.7.0 innehåller personlig kodaktivering, central jobbkö och
+en Docker-paketerad analystjänst. Detta är testad implementation, **inte en
+aktiverad central analystjänst i produktion**. Se [analys och avgränsning](docs/CENTRAL-ANALYS.md)
+och [driftguide och kostnadsförslag](deploy/README.md).
 
 Dashboarden öppnas direkt i tillägget och fungerar utan en lokal webbserver. Importera din personliga läsanslutning där för att läsa molnets spelare och profiler. Lokal demoimport är valfri och kräver den separata analystjänsten. Se [rättningen i 0.5.2](docs/RELEASE-0.5.2.md).
 
@@ -66,4 +71,4 @@ Registret omfattar 51 aktiva Esplay-kartor. På utvecklingsdatorn finns verifier
 - [Mätdefinitioner](docs/METRIKER.md)
 - [Dokumentationsindex och historiska rapporter](docs/README.md)
 
-Cloudflare-piloten är driftsatt. Chrome Web Store-paketet är förberett, men är inte inskickat, granskat eller godkänt av Google.
+Cloudflare-piloten är driftsatt. Version 0.6.1 skickades till Google för granskning; 0.7.0 har inte skickats in. Central analystjänst och det förenklade aktiveringsflödet beskrivs i [driftguiden](deploy/README.md). Ingen server behöver installeras av slutanvändaren när den centrala tjänsten är aktiverad.

@@ -37,12 +37,14 @@ def bounded_copy(source,out,deadline):
         out.write(chunk)
     return total
 
-def fetch_demo(url,target):
+def fetch_demo(url,target,allowed_hosts=None):
     """No proxies, credentials or unvalidated redirect destinations. Bounded extraction."""
     archive=target.with_suffix('.download');deadline=time.monotonic()+180
     try:
         for redirect in range(4):
-            u,addresses=public_target(url);conn=PinnedConnection(u.hostname,addresses[0])
+            u,addresses=public_target(url)
+            if allowed_hosts is not None and u.hostname not in allowed_hosts:raise DownloadError('unapproved_demo_host')
+            conn=PinnedConnection(u.hostname,addresses[0])
             try:
                 conn.request('GET',u.path+('?' +u.query if u.query else ''),headers={'User-Agent':'ScoutHelper/0.6 (+https://esplay-scout-shared.seeberghampus.workers.dev)'})
                 response=conn.getresponse()

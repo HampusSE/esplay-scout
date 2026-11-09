@@ -144,19 +144,17 @@ export function showSettings(root: ShadowRoot, context: SettingsContext) {
         "Utan kartval visar bred vy endast antal importerade matcher; kartbeteenden blandas aldrig.",
       ),
     );
-    group("Automatisk scouting");
-    toggle("automatic", "Planera scouting automatiskt");
+    group("Demoanalys");
+    toggle("automatic", "Planera lokal import automatiskt");
     const pipelineStatus = element(
       "p",
       context.pipeline() ||
-        "Lokala matchfiler analyseras automatiskt. Delad scouting visas utan att vänta på nya importer.",
+        "Sparad scouting visas direkt. Beställ nya analyser från lagknapparna i lobbyn.",
     );
     pipelineStatus.className = "pipeline-status";
     dialog.append(pipelineStatus);
-    const queueLink = element("a", "Öppna importkö");
-    queueLink.href = "http://127.0.0.1:8000/#queue";
-    queueLink.target = "_blank";
-    queueLink.rel = "noopener";
+    const queueLink = element("button", "Visa analysstatus");
+    queueLink.onclick = () => void context.dashboard().catch(() => {});
     queueLink.className = "button button-secondary";
     dialog.append(queueLink);
     group("Visning");

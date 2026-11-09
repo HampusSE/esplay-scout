@@ -189,17 +189,32 @@ export class TeamDemos {
       ).values(),
     ].slice(0, 5);
     let unavailable = 0;
+    let central = false;
+    const send = <T>(message: Record<string, unknown>) =>
+      this.send<T>({
+        ...message,
+        ...(central ? { analysisMode: "central" } : {}),
+      });
     try {
       say("Kontrollerar analystjänsten…");
-      const connection = await this.send<{ local: boolean }>({
+      const connection = await send<{
+        local: boolean;
+        central?: boolean;
+        centralConsent?: boolean;
+      }>({
         type: "connectionStatus",
       });
       check();
-      if (!connection.local)
+      central = connection.central === true;
+      if (central && !connection.centralConsent)
         throw Error(
-          "Starta och anslut analystjänsten för att hämta nya demos. Sparad molnscouting visas som vanligt.",
+          "Godkänn central demoanalys under Scout → Profil och delning först.",
         );
-      const state = await this.send<{ options: { paused: boolean } }>({
+      if (!central && !connection.local)
+        throw Error(
+          "Ingen analystjänst är tillgänglig just nu. Sparad molnscouting visas som vanligt.",
+        );
+      const state = await send<{ options: { paused: boolean } }>({
         type: "pipelineStatus",
       });
       check();
@@ -265,7 +280,7 @@ export class TeamDemos {
         downloaded = 0;
       for (const [match_id, links] of selected) {
         say(`Förbereder ${jobs.size + 1}/${selected.size} unika matcher…`);
-        let job = await this.send<Job>({
+        let job = await send<Job>({
           type: "pipelinePrepareLatest",
           data: { match_id, map, links },
         });
@@ -279,7 +294,7 @@ export class TeamDemos {
             );
           await wait(task.signal);
           check();
-          job = await this.send<Job>({
+          job = await send<Job>({
             type: "pipelinePrepareLatest",
             data: { match_id, map, links },
           });
@@ -305,14 +320,14 @@ export class TeamDemos {
             check();
             if (typeof url !== "string" || !url.startsWith("https://"))
               throw Error("Esplay lämnade ingen tillgänglig demolänk");
-            await this.send<Job>({
+            await send<Job>({
               type: "pipelineDownload",
               data: { match_id, url, lease: job.lease },
             });
             check();
             downloaded++;
           } finally {
-            await this.send({
+            await send({
               type: "pipelineReleaseLatest",
               data: { match_id, lease: job.lease },
             }).catch(() => {});
@@ -331,7 +346,7 @@ export class TeamDemos {
       let lastComplete = -1;
       while (true) {
         check();
-        const { jobs: all } = await this.send<{ jobs: Job[] }>({
+        const { jobs: all } = await send<{ jobs: Job[] }>({
           type: "pipelineStatus",
         });
         check();

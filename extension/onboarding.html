@@ -10,37 +10,55 @@
   <body>
     <main>
       <p class="eyebrow">Esplay Scout</p>
-      <h1>Bygg ditt första underlag.</h1>
+      <h1>Kom igång med Scout.</h1>
       <p>
         Scout är ett fristående projekt. Det är inte skapat av, anslutet till
         eller officiellt godkänt som produkt av Esplay.
       </p>
       <p class="muted">
-        Välj upp till tio matchfiler som du har rätt att analysera. Tillgänglig
-        scouting fungerar även om du hoppar över importen eller saknar några
-        filer.
+        Aktivera med din personliga kod och öppna Esplay. Sparad scouting visas
+        direkt. Nya analyser beställs från lagknapparna när central analys är
+        tillgänglig. Lokal filimport är ett valfritt avancerat alternativ.
       </p>
       <section class="panel">
-        <h2>Anslut till piloten</h2>
+        <h2>Aktivera Scout</h2>
+        <p>
+          Ange din personliga inbjudningskod. Du behöver inte installera Python
+          eller en lokal server för delad scouting och tillgänglig central
+          analys.
+        </p>
+        <label for="activation-code">Aktiveringskod</label>
+        <input
+          id="activation-code"
+          class="field"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+        />
+        <button id="activate" class="button button-primary">Aktivera</button>
         <p>
           <a href="dashboard.html">Öppna dashboarden</a> för att kontrollera din
           molnanslutning.
         </p>
-        <p>
-          Importera din personliga anslutningsfil för att läsa delad scouting.
-          Du behöver ingen lokal analystjänst för läsning. Filen innehåller din
-          personliga åtkomst och ska inte delas.
-        </p>
-        <input
-          id="cloud-file"
-          type="file"
-          accept=".json"
-          aria-label="Personlig anslutningsfil"
-        />
+        <details>
+          <summary>Jag har en äldre anslutningsfil</summary>
+          <p>
+            Har du en äldre anslutningsfil? Importera den här för att läsa delad
+            scouting. Du behöver ingen lokal analystjänst för läsning. Filen
+            innehåller din personliga åtkomst och ska inte delas.
+          </p>
+          <input
+            id="cloud-file"
+            type="file"
+            accept=".json"
+            aria-label="Personlig anslutningsfil"
+          />
+        </details>
         <p id="cloud-state" role="status"></p>
       </section>
-      <section class="panel">
-        <h2>Din profil</h2>
+      <details class="panel">
+        <summary>Valfri profilinställning</summary>
         <label for="self">Ditt SteamID64 eller din Steam-profillänk</label
         ><input
           id="self"
@@ -54,37 +72,63 @@
           identifieras automatiskt från ditt inloggade Esplay-konto. Fältet är
           frivilligt. Anpassade Steam-länkar med /id/ stöds inte här.
         </p>
-      </section>
+      </details>
       <section class="panel">
-        <h2>Dina senaste matcher</h2>
+        <h2>Nya matchanalyser</h2>
         <p>
           I matchlobbyn kan du välja ”Hämta demos” vid ett lag. Scout söker en
           senaste tillgänglig demo per spelare på den valda kartan, inom ditt
-          Esplay-kontos åtkomst och kvoter. Den separata analystjänsten måste
-          vara igång. Här kan du även importera egna filer; originalen lämnas kvar.
+          Esplay-kontos åtkomst och kvoter. Central analys används när tjänsten
+          är tillgänglig och du har godkänt den nedan. Filimporten här är ett
+          valfritt avancerat alternativ som kräver lokal analystjänst.
         </p>
-        <input
-          id="files"
-          type="file"
-          multiple
-          accept=".dem,.json"
-          aria-label="Upp till tio matchfiler"
-        />
-        <p id="connection" class="muted" role="status"></p>
-        <ul id="progress"></ul>
-        <button id="import" class="button button-secondary">
-          Köa valda filer
-        </button>
+        <details>
+          <summary>Avancerat: lokal filimport</summary>
+          <input
+            id="files"
+            type="file"
+            multiple
+            accept=".dem,.json"
+            aria-label="Upp till tio matchfiler"
+          />
+          <p id="connection" class="muted" role="status"></p>
+          <ul id="progress"></ul>
+          <button id="import" class="button button-secondary">
+            Köa valda filer
+          </button>
+        </details>
       </section>
 
       <section class="panel">
-        <h2>En gemensam databas</h2>
+        <h2>Central demoanalys</h2>
+        <p>
+          Med ditt godkännande kan lagknappen skicka en tillfällig, behörig
+          demolänk till Scouts analystjänst. Tjänsten laddar ner och analyserar
+          råfilen temporärt, raderar den efter jobbet och delar analysdata i den
+          gemensamma databasen. Länken lagras krypterad och kan bara hämtas inom
+          90 sekunder. Den rensas vid nästa kökontroll eller den dagliga
+          rensningen. Inga Esplay-kakor eller lösenord skickas. Sparade
+          analysdata omfattas av samma 90-dagarsgräns som övrig delad scouting.
+        </p>
+        <label class="consent"
+          ><input id="central-consent" type="checkbox" /> Jag godkänner central
+          analys och delning av de matchdata jag begär analys av och har rätt
+          att dela.</label
+        >
+        <p>
+          Utan godkännande kan du fortfarande läsa sparad scouting. Avmarkera
+          och spara för att stoppa nya beställningar; redan mottagna jobb kan
+          slutföras.
+        </p>
+      </section>
+      <details class="panel">
+        <summary>Avancerat: delning från lokal analystjänst</summary>
         <p>
           Delning är frivillig. Om en godkänd central tjänst är ansluten kan
           analyser från både tidigare och nya importer bidra. Endast spelarnas
           Steam-/Esplay-ID:n, karta, matchdatum när det finns, utvalda
-          positionsprov och mätbara observationer delas. Inga namn, röster,
-          inloggningsuppgifter eller råa demofiler skickas.
+          positionsprov och mätbara observationer delas. Vid lokal analys
+          skickas inga namn, röster, inloggningsuppgifter eller råa demofiler.
         </p>
         <p>
           Centrala matchdata rensas dagligen efter 90 dagar. Återkallat samtycke
@@ -97,16 +141,16 @@
           som jag har rätt att dela när en godkänd tjänst är ansluten.</label
         >
         <p id="shared" class="muted"></p>
-      </section>
+      </details>
       <div class="actions">
         <button id="finish" class="button button-primary">
           Spara och kom igång</button
         ><a
           class="button button-secondary"
-          href="http://127.0.0.1:8000/#queue"
+          href="dashboard.html#analysis"
           target="_blank"
           rel="noopener"
-          >Visa importkö</a
+          >Visa analysstatus</a
         >
       </div>
       <p>

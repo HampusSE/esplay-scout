@@ -23,8 +23,9 @@
       <section class="panel" id="connect">
         <h2>Anslut till molndatabasen</h2>
         <p>
-          Importera din personliga läsanslutning. Därefter fungerar dashboarden
-          och scouting i Esplay utan en lokal analystjänst.
+          Öppna Profil och delning ovan för att aktivera med en personlig kod.
+          Dashboarden och sparad scouting fungerar utan lokal analystjänst. Har
+          du en äldre anslutningsfil kan du importera den här.
         </p>
         <label for="connection-file">Personlig anslutningsfil</label
         ><input id="connection-file" type="file" accept=".json" />
@@ -45,7 +46,12 @@
               class="field"
               id="player"
               placeholder="SteamID64 eller esplay:ID" /></label
-          ><label>Karta<select class="field" id="map" aria-label="Karta"></select></label
+          ><label
+            >Karta<select
+              class="field"
+              id="map"
+              aria-label="Karta"
+            ></select></label
           ><label
             >Sida<select class="field" id="side" aria-label="Sida">
               <option value="ct">CT</option>
@@ -65,9 +71,15 @@
         <p>Välj en spelare och karta för att se tillgängligt underlag.</p>
       </section>
       <footer>
+        <section class="panel" id="analysis">
+          <h2>Central analyskö</h2>
+          <p id="analysis-status" role="status">Kontrollerar analystjänsten…</p>
+          <ul id="analysis-jobs"></ul>
+        </section>
         <p>Fristående projekt. Inte skapat av eller anslutet till Esplay.</p>
         <p>
-          Demoimport kräver den valfria lokala analystjänsten.
+          Manuell filimport är ett avancerat alternativ som kräver lokal
+          analystjänst.
           <button id="local" class="button button-ghost">
             Öppna lokal demoimport
           </button>

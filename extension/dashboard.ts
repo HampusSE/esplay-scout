@@ -173,6 +173,53 @@ byId("local").onclick = async () => {
 };
 void load();
 
+async function analysisQueue() {
+  if (document.hidden) return;
+  try {
+    const state = await send<{
+      available: boolean;
+      jobs: { match_id: string; map: string; status: string }[];
+    }>({
+      type: "pipelineStatus",
+      analysisMode: "central",
+    });
+    byId("analysis-status").textContent = state.available
+      ? "Central analys är ansluten. Beställ nya analyser från lagknapparna i Esplay."
+      : "Analystjänsten är tillfälligt offline. Sparad scouting är fortfarande tillgänglig.";
+    const labels: Record<string, string> = {
+      awaiting_link: "Förbereder hämtning",
+      queued: "Väntar på analys",
+      running: "Analyseras",
+      complete: "Klar",
+      failed: "Kunde inte slutföras – försök igen från lobbyn",
+    };
+    byId("analysis-jobs").replaceChildren(
+      ...state.jobs
+        .slice(0, 20)
+        .map((job) =>
+          element(
+            "li",
+            `${job.map.replace(/^de_/, "")} · ${job.match_id} · ${labels[job.status] || "Väntar"}`,
+          ),
+        ),
+    );
+  } catch {
+    byId("analysis-status").textContent =
+      "Central analys är inte ansluten ännu. Du kan fortfarande läsa tillgänglig scouting med din personliga åtkomst.";
+    byId("analysis-jobs").replaceChildren();
+  }
+}
+let queueTimer: ReturnType<typeof setTimeout> | undefined;
+async function refreshQueue() {
+  await analysisQueue();
+  queueTimer = setTimeout(() => void refreshQueue(), 10000);
+}
+void refreshQueue();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void analysisQueue();
+});
+window.addEventListener("pagehide", () => clearTimeout(queueTimer));
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.scoutCloudConnection) {
     serial++;

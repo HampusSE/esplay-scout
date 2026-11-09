@@ -31,3 +31,39 @@ export async function importConnection(file: File) {
     );
   await chrome.storage.local.set({ scoutCloudConnection: c });
 }
+
+export async function activateCode(code: string) {
+  const normalized = code.replace(/[-\s]/g, "").toUpperCase();
+  if (!/^[A-F0-9]{32}$/.test(normalized))
+    throw Error("Kontrollera din aktiveringskod.");
+  const saved = await chrome.storage.local.get("scoutActivationNonce");
+  let nonce = saved.scoutActivationNonce;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(nonce || "")) {
+    nonce = btoa(
+      String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
+    )
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=/g, "");
+    await chrome.storage.local.set({ scoutActivationNonce: nonce });
+  }
+  const response = await fetch(CLOUD_ORIGIN + "/v1/access/redeem", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: normalized, nonce }),
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok)
+    throw Error(
+      response.status === 503
+        ? "Kodaktivering är inte tillgänglig ännu. Din tidigare anslutning fortsätter fungera."
+        : "Koden är ogiltig, använd eller har gått ut. Be om en ny kod.",
+    );
+  const connection = readConnection({
+    ...(await response.json()),
+    service_url: CLOUD_ORIGIN,
+  });
+  await chrome.storage.local.set({ scoutCloudConnection: connection });
+}

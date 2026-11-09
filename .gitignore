@@ -19,3 +19,6 @@ playwright-report/
 
 cloud-build/
 release/
+deploy/analyzer.env
+deploy/analyzer-token.txt
+deploy/map-packs/

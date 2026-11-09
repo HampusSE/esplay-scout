@@ -10,6 +10,8 @@ async function setup(
     reused?: boolean;
     denial?: number;
     map?: number | null;
+    central?: boolean;
+    centralConsent?: boolean;
   } = {},
 ) {
   const state = {
@@ -113,7 +115,12 @@ async function setup(
               de_nuke: { name: "Nuke", esplay_id: 6 },
             };
           if (m.type === "connectionStatus")
-            data = { cloud: true, local: opts.local !== false };
+            data = {
+              cloud: true,
+              local: opts.local !== false,
+              central: opts.central,
+              centralConsent: opts.centralConsent,
+            };
           if (m.type === "pipelinePrepareLatest") {
             data = {
               match_id: m.data.match_id,
@@ -231,7 +238,7 @@ test("analystjänsten kontrolleras före demoinsamling utan att hindra profilupp
     .click();
   await expect(
     page.locator(".esplay-scout-team-actions").first(),
-  ).toContainText("Starta och anslut analystjänsten");
+  ).toContainText("Ingen analystjänst är tillgänglig");
   expect(state.posts).toBe(0);
   expect(state.histories).toHaveLength(0);
   await expect(page.locator(".esplay-scout-inline").first()).toContainText(
@@ -303,4 +310,46 @@ test("kartbyte under historikhämtning stoppar återstående demoanrop", async (
   ).toContainText("1 demo/spelare · Nuke");
   expect(state.posts).toBe(0);
   expect(state.histories).toHaveLength(0);
+});
+
+test("central analys fungerar med lokal tjänst avstängd och behåller samma transport under jobbet", async ({
+  page,
+}) => {
+  const state = await setup(page, {
+    local: false,
+    central: true,
+    centralConsent: true,
+  });
+  await page
+    .getByRole("button", { name: "Hämta demos från Lag A", exact: true })
+    .click();
+  await expect(
+    page.locator(".esplay-scout-team-actions").first(),
+  ).toContainText("1/1 matcher klara");
+  expect(state.posts).toBe(1);
+  const calls = await page.evaluate(() => (window as any).messages);
+  const pipeline = calls.filter((m: any) => m.type.startsWith("pipeline"));
+  expect(pipeline.length).toBeGreaterThan(2);
+  expect(pipeline.every((m: any) => m.analysisMode === "central")).toBe(true);
+});
+
+test("central analys utan samtycke gör inga matchhistorik- eller demoanrop", async ({
+  page,
+}) => {
+  const state = await setup(page, {
+    local: false,
+    central: true,
+    centralConsent: false,
+  });
+  await page
+    .getByRole("button", { name: "Hämta demos från Lag B", exact: true })
+    .click();
+  await expect(page.locator(".esplay-scout-team-actions").last()).toContainText(
+    "Godkänn central demoanalys",
+  );
+  expect(state.posts).toBe(0);
+  expect(state.histories).toHaveLength(0);
+  await expect(page.locator(".esplay-scout-inline").first()).toContainText(
+    "Sparad scouting",
+  );
 });

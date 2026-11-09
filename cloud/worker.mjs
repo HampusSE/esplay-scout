@@ -1,6 +1,8 @@
 import { metricCounts, lobbyProfiles } from "./profiles.mjs";
 import maps from "./maps.json" with { type: "json" };
-// Shared analytics API. Native demo parsing stays on the contributor's computer.
+import { centralAnalysis } from "./central-analysis.mjs";
+import { redeemAccess } from "./access.mjs";
+// Shared analytics API and coordination for optional central native parsing.
 const metrics = new Set([
   "position_0s",
   "position_10s",
@@ -138,6 +140,18 @@ export default {
       env.DB.prepare(
         "DELETE FROM identities WHERE steam_id NOT IN (SELECT player_id FROM match_players)",
       ),
+      env.DB.prepare(
+        "UPDATE analysis_jobs SET status='failed',reason='lease_expired',source_cipher=NULL,lease_hash=NULL,slot=NULL WHERE slot=1 AND expires_at<unixepoch()",
+      ),
+      env.DB.prepare(
+        "DELETE FROM analysis_jobs WHERE slot IS NULL AND updated_at<unixepoch()-86400",
+      ),
+      env.DB.prepare(
+        "DELETE FROM analysis_requests WHERE created_at<unixepoch()-172800",
+      ),
+      env.DB.prepare(
+        "DELETE FROM access_invites WHERE used_by IS NULL AND expires_at<unixepoch()",
+      ),
     ]);
   },
   async fetch(request, env) {
@@ -173,6 +187,8 @@ export default {
         status: 429,
         headers: { "Content-Type": "application/json", "Retry-After": "60" },
       });
+    const activation = await redeemAccess(request, env, digest);
+    if (activation) return activation;
     const token = request.headers
       .get("Authorization")
       ?.match(/^Bearer (.{16,200})$/)?.[1];
@@ -199,6 +215,14 @@ export default {
     )
       return json({ error: "contributor_access_required" }, 403);
     try {
+      const central = await centralAnalysis(
+        request,
+        env,
+        member,
+        digest,
+        new Set(Object.keys(maps)),
+      );
+      if (central) return central;
       if (request.method === "GET" && u.pathname === "/v1/maps")
         return json(maps);
       if (request.method === "GET" && u.pathname === "/v1/players") {

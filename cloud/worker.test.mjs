@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { administrationSql } from "./admin.mjs";
 import worker, { digest, validatePacket } from "./worker.mjs";
 import { compactProfile, metricCounts } from "./profiles.mjs";
+import { encryptedLink } from "./central-analysis.mjs";
 
 test("en kartmatch ger en avgränsad rapport utan att sänka gränsen för spelmönster", () => {
   const p = packet();
@@ -131,6 +132,10 @@ async function fixture() {
     db.prepare(
       "INSERT INTO members(id,token_hash,can_write) VALUES(?,?,?)",
     ).run(id, await digest(token), write);
+  for (const file of ["0005_central_analysis.sql", "0006_access_invites.sql"])
+    db.exec(
+      await readFile(new URL("./migrations/" + file, import.meta.url), "utf8"),
+    );
   return {
     db,
     env: {
@@ -595,4 +600,381 @@ test("publika dokument behåller kanonisk sökväg och stöder HEAD utan token",
     ["GET", "/privacy"],
     ["HEAD", "/privacy"],
   ]);
+});
+
+function currentProviderId() {
+  const alphabet = "bcdfghjkmnpqrtvwBCDFGHJKMNPQRTVW";
+  let value = (BigInt(Date.now()) * 1000n - 1700000000000000n) << 13n;
+  let id = "";
+  while (value > 0n) {
+    id = alphabet[Number(value % 32n)] + id;
+    value /= 32n;
+  }
+  return id.padStart(12, "b");
+}
+const centralSource = {
+  match_id: currentProviderId(),
+  map: "de_mirage",
+  links: [{ player_id: "76561198000000001" }],
+  consent_version: "scout-central-v1",
+};
+async function centralFixture() {
+  const f = await fixture();
+  Object.assign(f.env, {
+    CENTRAL_ANALYSIS_ENABLED: "true",
+    DEMO_LINK_KEY: "01".repeat(32),
+    ANALYZER_MEMBER_ID: "a",
+    DEMO_DOWNLOAD_HOSTS: "demo.example",
+    INVITES_ENABLED: "true",
+  });
+  await worker.fetch(req("/v1/analysis/worker/claim", {}), f.env);
+  return f;
+}
+const readerReq = (path, body) =>
+  req("/v1/analysis/" + path, body, "synthetic-reader-token");
+
+test("central analys kräver opt-in, ansluten arbetare och aktiverad drift", async () => {
+  const { db, env } = await fixture();
+  assert.equal(
+    (await (await worker.fetch(readerReq("capabilities"), env)).json())
+      .available,
+    false,
+  );
+  assert.equal(
+    (await worker.fetch(readerReq("prepare", centralSource), env)).status,
+    503,
+  );
+  Object.assign(env, {
+    CENTRAL_ANALYSIS_ENABLED: "true",
+    DEMO_LINK_KEY: "01".repeat(32),
+    ANALYZER_MEMBER_ID: "a",
+    DEMO_DOWNLOAD_HOSTS: "demo.example",
+  });
+  assert.equal(
+    (await worker.fetch(readerReq("prepare", centralSource), env)).status,
+    503,
+  );
+  await worker.fetch(req("/v1/analysis/worker/claim", {}), env);
+  assert.equal(
+    (
+      await worker.fetch(
+        readerReq("prepare", { ...centralSource, consent_version: null }),
+        env,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM analysis_jobs").get().n, 0);
+  db.close();
+});
+
+test("två medlemmar får en central reservation och länken är krypterad i D1", async () => {
+  const { db, env } = await centralFixture();
+  const responses = await Promise.all([
+    worker.fetch(readerReq("prepare", centralSource), env),
+    worker.fetch(req("/v1/analysis/prepare", centralSource), env),
+  ]);
+  const jobs = await Promise.all(responses.map((r) => r.json()));
+  assert.equal(jobs.filter((j) => j.lease).length, 1);
+  const winner = jobs.find((j) => j.lease),
+    token = jobs[0].lease ? "synthetic-reader-token" : "synthetic-writer-token";
+  const url = "https://demo.example/authorized?secret=synthetic-signed-link";
+  assert.equal(
+    (
+      await worker.fetch(
+        req(
+          "/v1/analysis/download",
+          { match_id: centralSource.match_id, lease: winner.lease, url },
+          token,
+        ),
+        env,
+      )
+    ).status,
+    202,
+  );
+  const stored = db.prepare("SELECT * FROM analysis_jobs").get();
+  assert.equal(stored.status, "queued");
+  assert.ok(!JSON.stringify(stored).includes("synthetic-signed-link"));
+  const status = await (await worker.fetch(readerReq("status"), env)).text();
+  assert.ok(
+    !/source_cipher|lease|requested_by|synthetic-signed-link/.test(status),
+  );
+  assert.equal(
+    (await worker.fetch(readerReq("worker/claim", {}), env)).status,
+    403,
+  );
+  const claim = await (
+    await worker.fetch(req("/v1/analysis/worker/claim", {}), env)
+  ).json();
+  assert.equal(claim.job.url, url);
+  assert.equal(
+    db.prepare("SELECT source_cipher FROM analysis_jobs").get().source_cipher,
+    null,
+  );
+  assert.equal(
+    (
+      await (
+        await worker.fetch(req("/v1/analysis/worker/claim", {}), env)
+      ).json()
+    ).job,
+    null,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        req("/v1/analysis/worker/finish", {
+          match_id: centralSource.match_id,
+          lease: winner.lease,
+          success: true,
+        }),
+        env,
+      )
+    ).status,
+    409,
+  );
+  await worker.fetch(
+    req("/v1/analysis/worker/finish", { ...claim.job, success: false }),
+    env,
+  );
+  assert.equal(
+    db.prepare("SELECT status,slot FROM analysis_jobs").get().status,
+    "failed",
+  );
+  assert.equal(db.prepare("SELECT slot FROM analysis_jobs").get().slot, null);
+  db.close();
+});
+
+test("central länk kan inte användas för en annan match och andra värdar nekas", async () => {
+  const { db, env } = await centralFixture();
+  const cipher = await encryptedLink(env, "https://demo.example/a", "match-a");
+  assert.equal(
+    await encryptedLink(env, cipher, "match-a", true),
+    "https://demo.example/a",
+  );
+  await assert.rejects(encryptedLink(env, cipher, "match-b", true));
+  const j = await (
+    await worker.fetch(readerReq("prepare", centralSource), env)
+  ).json();
+  for (const url of [
+    "https://attacker.example/demo",
+    "http://demo.example/demo",
+    "https://127.0.0.1/demo",
+    "https://user:pass@demo.example/demo",
+  ]) {
+    assert.equal(
+      (await worker.fetch(readerReq("download", { ...j, url }), env)).status,
+      400,
+    );
+  }
+  assert.equal(
+    db.prepare("SELECT source_cipher FROM analysis_jobs").get().source_cipher,
+    null,
+  );
+  db.close();
+});
+
+test("utgångna reservationer frigör kapacitet och gammal arbetare får inte avsluta", async () => {
+  const { db, env } = await centralFixture();
+  const old = await (
+    await worker.fetch(readerReq("prepare", centralSource), env)
+  ).json();
+  db.exec("UPDATE analysis_jobs SET expires_at=0");
+  const current = await (
+    await worker.fetch(readerReq("prepare", centralSource), env)
+  ).json();
+  assert.notEqual(old.lease, current.lease);
+  assert.equal(
+    (
+      await worker.fetch(
+        readerReq("download", { ...old, url: "https://demo.example/demo" }),
+        env,
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM analysis_requests").get().n,
+    2,
+  );
+  db.exec("UPDATE analysis_jobs SET expires_at=0");
+  await worker.scheduled({}, env);
+  assert.equal(db.prepare("SELECT slot FROM analysis_jobs").get().slot, null);
+  db.close();
+});
+
+test("central analys återanvänder delat resultat utan ny nedladdning eller kvot", async () => {
+  const { db, env } = await centralFixture();
+  const p = { ...packet(), provider_id: centralSource.match_id };
+  assert.equal(
+    (await worker.fetch(req("/v1/contributions", p), env)).status,
+    201,
+  );
+  const job = await (
+    await worker.fetch(readerReq("prepare", centralSource), env)
+  ).json();
+  assert.equal(job.status, "complete");
+  assert.equal(job.lease, undefined);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM analysis_requests").get().n,
+    0,
+  );
+  assert.equal(
+    (await (await worker.fetch(readerReq("status"), env)).json()).jobs[0]
+      .status,
+    "complete",
+  );
+  db.close();
+});
+
+test("central analys begränsar även upprepade misslyckade försök per medlem", async () => {
+  const { db, env } = await centralFixture();
+  for (let i = 0; i < 10; i++) {
+    const j = await (
+      await worker.fetch(readerReq("prepare", centralSource), env)
+    ).json();
+    assert.ok(j.lease);
+    await worker.fetch(readerReq("release", j), env);
+  }
+  assert.equal(
+    (await worker.fetch(readerReq("prepare", centralSource), env)).status,
+    429,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM analysis_requests").get().n,
+    10,
+  );
+  db.close();
+});
+
+test("aktiveringskod skapar en personlig läsmedlem och kan återhämtas efter tappat svar", async () => {
+  const { db, env } = await centralFixture();
+  const code = "A1".repeat(16),
+    nonce = "n".repeat(43);
+  db.prepare(
+    "INSERT INTO access_invites(code_hash,expires_at) VALUES(?,?)",
+  ).run(await digest(code), Math.floor(Date.now() / 1000) + 60);
+  const activate = (n) =>
+    worker.fetch(req("/v1/access/redeem", { code, nonce: n }), env);
+  const first = await activate(nonce);
+  assert.equal(first.status, 200);
+  const data = await first.json();
+  assert.equal(data.scope, "read");
+  assert.equal(
+    db
+      .prepare("SELECT can_write FROM members WHERE token_hash=?")
+      .get(await digest(data.token)).can_write,
+    0,
+  );
+  assert.equal((await (await activate(nonce)).json()).token, data.token);
+  assert.equal((await activate("x".repeat(43))).status, 403);
+  assert.equal(
+    (await worker.fetch(req("/v1/maps", null, data.token), env)).status,
+    200,
+  );
+  assert.equal(
+    (await worker.fetch(req("/v1/contributions", packet(), data.token), env))
+      .status,
+    403,
+  );
+  db.prepare("UPDATE members SET revoked=1 WHERE token_hash=?").run(
+    await digest(data.token),
+  );
+  assert.equal((await activate(nonce)).status, 403);
+  db.close();
+});
+
+test("engångskoder konsumeras atomiskt och utgångna koder nekas", async () => {
+  const { db, env } = await centralFixture();
+  const code = "B2".repeat(16);
+  db.prepare(
+    "INSERT INTO access_invites(code_hash,expires_at) VALUES(?,?)",
+  ).run(await digest(code), Math.floor(Date.now() / 1000) + 60);
+  const attempts = await Promise.all(
+    ["a", "b"].map((c) =>
+      worker.fetch(
+        req("/v1/access/redeem", { code, nonce: c.repeat(43) }),
+        env,
+      ),
+    ),
+  );
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 403]);
+  const old = "C3".repeat(16);
+  db.prepare(
+    "INSERT INTO access_invites(code_hash,expires_at) VALUES(?,0)",
+  ).run(await digest(old));
+  assert.equal(
+    (
+      await worker.fetch(
+        req("/v1/access/redeem", { code: old, nonce: "a".repeat(43) }),
+        env,
+      )
+    ).status,
+    403,
+  );
+  db.close();
+});
+
+test("betrodd central arbetare publicerar ett resultat som nästa medlem återanvänder", async () => {
+  const { db, env } = await centralFixture();
+  const j = await (
+    await worker.fetch(readerReq("prepare", centralSource), env)
+  ).json();
+  await worker.fetch(
+    readerReq("download", { ...j, url: "https://demo.example/authorized" }),
+    env,
+  );
+  const { job } = await (
+    await worker.fetch(req("/v1/analysis/worker/claim", {}), env)
+  ).json();
+  const p = { ...packet(), provider_id: centralSource.match_id };
+  assert.equal(
+    (await worker.fetch(req("/v1/contributions", p), env)).status,
+    201,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        req("/v1/analysis/worker/finish", {
+          match_id: job.match_id,
+          lease: job.lease,
+          success: true,
+        }),
+        env,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    db.prepare("SELECT status FROM analysis_jobs").get().status,
+    "complete",
+  );
+  assert.equal(db.prepare("SELECT slot FROM analysis_jobs").get().slot, null);
+  const reuse = await (
+    await worker.fetch(req("/v1/analysis/prepare", centralSource), env)
+  ).json();
+  assert.equal(reuse.status, "complete");
+  assert.equal(reuse.lease, undefined);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM analysis_requests").get().n,
+    1,
+  );
+  const scouting = await worker.fetch(readerReq("status"), env);
+  assert.equal((await scouting.json()).jobs[0].status, "complete");
+  db.close();
+});
+
+test("raderingsspärrade spelare startar ingen central analys", async () => {
+  const { db, env } = await centralFixture();
+  db.prepare("INSERT INTO excluded_players(player_id) VALUES(?)").run(
+    centralSource.links[0].player_id,
+  );
+  assert.equal(
+    (await worker.fetch(readerReq("prepare", centralSource), env)).status,
+    403,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM analysis_requests").get().n,
+    0,
+  );
+  db.close();
 });

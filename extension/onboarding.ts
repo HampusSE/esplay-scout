@@ -1,4 +1,5 @@
-import { importConnection } from "./connection";
+import { importConnection, activateCode } from "./connection";
+import { CENTRAL_CONSENT } from "./cloud-service";
 import { normalize, steamIdentity } from "./settings";
 const base = "http://127.0.0.1:8000/api";
 let token: string | undefined;
@@ -34,9 +35,12 @@ void (async () => {
     "esplayScoutSettings",
     "scoutSharingConsent",
     "scoutCloudConnection",
+    "scoutCentralConsent",
   ]);
   self.value = normalize(saved.esplayScoutSettings).selfSteamId;
   share.checked = saved.scoutSharingConsent === true;
+  (document.getElementById("central-consent") as HTMLInputElement).checked =
+    saved.scoutCentralConsent === CENTRAL_CONSENT;
   text(
     "cloud-state",
     saved.scoutCloudConnection
@@ -124,6 +128,11 @@ document.getElementById("finish")!.addEventListener("click", async () => {
     }),
     scoutSharingConsent: share.checked,
     scoutOnboardingComplete: true,
+    scoutCentralConsent: (
+      document.getElementById("central-consent") as HTMLInputElement
+    ).checked
+      ? CENTRAL_CONSENT
+      : null,
   });
   try {
     await local("/pipeline/consent", { accepted: share.checked });
@@ -134,8 +143,32 @@ document.getElementById("finish")!.addEventListener("click", async () => {
   } catch {
     text(
       "done",
-      "Inställningarna är sparade lokalt. Anslut den lokala tjänsten och öppna guiden igen för att bekräfta eventuell delning.",
+      "Inställningarna är sparade. Öppna Esplay för att använda Scout. Lokal filimport är valfri.",
     );
+  }
+});
+
+document.getElementById("activate")!.addEventListener("click", async () => {
+  const button = document.getElementById("activate") as HTMLButtonElement;
+  button.disabled = true;
+  try {
+    await activateCode(
+      (document.getElementById("activation-code") as HTMLInputElement).value,
+    );
+    (document.getElementById("activation-code") as HTMLInputElement).value = "";
+    text(
+      "cloud-state",
+      "Scout är aktiverat. Sparad scouting är tillgänglig i Esplay.",
+    );
+  } catch (error) {
+    text(
+      "cloud-state",
+      error instanceof Error
+        ? error.message
+        : "Aktivering misslyckades. Försök igen.",
+    );
+  } finally {
+    button.disabled = false;
   }
 });
 

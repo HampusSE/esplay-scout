@@ -63,7 +63,7 @@ def analyze(job, fetcher=fetch_demo, parser=parse_demo, allowed_hosts=None):
 
 
 class Client:
-    def __init__(self):
+    def __init__(self, require_hosts=True):
         self.url = os.environ['SCOUT_ANALYZER_URL'].rstrip('/')
         parsed = urlsplit(self.url)
         if parsed.scheme != 'https' or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
@@ -72,7 +72,7 @@ class Client:
         self.token = Path(token_file).read_text(encoding='utf-8').strip() if token_file else os.environ['SCOUT_ANALYZER_TOKEN']
         self.rights = os.environ['SCOUT_SYNC_RIGHTS_REFERENCE']
         self.hosts = {h.strip().lower() for h in os.environ['SCOUT_DEMO_HOSTS'].split(',') if h.strip()}
-        if not self.hosts or not self.rights:
+        if (require_hosts and not self.hosts) or not self.rights:
             raise ValueError('approved_source_configuration_required')
 
     def post(self, path, data):
@@ -122,6 +122,12 @@ def run_one(client, job):
 
 
 def main():
+    if sys.argv[1:] == ['--probe']:
+        # Authenticate and register health without downloading or claiming a job.
+        client = Client(require_hosts=False)
+        client.post('/v1/analysis/worker/heartbeat', {})
+        print('central_connection_verified', flush=True)
+        return
     if sys.argv[1:] == ['--once']:
         job = json.loads(sys.stdin.read(24577))
         try:

@@ -75,13 +75,21 @@ testades lokalt för kodaktivering, personlig läsåtkomst, nekad kodåteranvän
 serverheartbeat, reservation, AES-GCM-kryptering/dekryptering, arbetarkrav och
 rensning/status utan signerade länkar.
 
-Docker saknas på utvecklingsdatorn. Linux-imagekontroll har lagts till i projektets
-CI men måste verifieras på en Linux-runner före aktivering. Cloudflares Wrangler-
-inloggning var inte längre aktiv vid slutkontrollen; därför har varken fjärr-
-migreringarna eller den nya API-versionen driftsatts i denna omgång.
+Linux-imagen har nu byggts och körts på Google Cloud i Belgien. Samma behöriga
+Mirage-demo gav exakt samma analyspaket som lokalt: 1 194 observationer i sju
+mätkategorier, verifierat med SHA-256 över hela det normaliserade paketet.
+Linuxprovet tog 18,17 sekunder och cirka 1 008 MiB processpeak. Serverns särskilda
+skrivmedlem har verifierats genom heartbeat mot det verkliga Cloudflare-API:t.
+Tillfälliga råfiler på servern raderades efter testet.
 
-Innan skarp drift behövs vald server/konto, verifierade officiella demo-/redirect-
-värdar, privat geometri på servern, en separat servermedlem, AES-hemlighet,
-uppdaterad integritetstext med faktisk driftleverantör och ett riktigt integrerat
-server-/lobbytest. Central analys är explicit avstängd i konfigurationskällan.
-0.7.0 ska inte skickas till Web Store innan dessa steg är klara.
+Fjärrmigreringarna 0005/0006, API-koden och AES-hemligheten är driftsatta.
+Befintlig personlig läsåtkomst och sparade profiler verifierades efteråt.
+Google-servern är startad, men central hämtning väntar på verifiering av officiella
+demo-/redirectvärdar och ett riktigt integrerat server-/lobbytest. Detta är en
+separat driftsättningsspärr, inte en följd av någon användares personliga demokvot.
+Befintlig lokal hämtning är fortsatt tillgänglig och ingen global Esplay-kvotspärr
+har införts. Ett kontos nekade hämtning släpper dess reservation; andra konton
+ska kunna fortsätta. Sparad scouting är oberoende av ny demoinsamling.
+
+Se [Google Cloud-piloten](../deploy/gcp/README.md) för drift och provkredit.
+0.7.0 ska inte skickas till Web Store innan serverhämtning och lobbytest är klara.

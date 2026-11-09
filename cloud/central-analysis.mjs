@@ -89,13 +89,36 @@ export async function centralAnalysis(request, env, member, digest, mapKeys) {
     !!env.DEMO_DOWNLOAD_HOSTS &&
     env.SHARING_ALLOWED === "true" &&
     !!env.APPROVAL_REFERENCE;
+  const internal = path.includes("/worker/");
+  if (internal && (!member.can_write || member.id !== env.ANALYZER_MEMBER_ID))
+    return response({ error: "analyzer_access_required" }, 403);
+  const workerHealth =
+    internal &&
+    request.method === "POST" &&
+    (path.endsWith("/worker/claim") || path.endsWith("/worker/heartbeat"));
+  if (workerHealth) {
+    try {
+      await readSmallBody(request);
+    } catch {
+      return response({ error: "invalid_body" }, 400);
+    }
+    await env.DB.prepare(
+      `INSERT INTO analysis_service(id,last_seen) VALUES(1,?)
+      ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen`,
+    )
+      .bind(now)
+      .run();
+    // Provisioned workers may stay connected while the operator's kill switch is
+    // off. This never grants a job or decrypts a source until readiness is complete.
+    if (!enabled || path.endsWith("/worker/heartbeat"))
+      return response(
+        path.endsWith("/worker/claim") ? { job: null, enabled } : { ok: true },
+      );
+  }
   if (!enabled)
     return path.endsWith("/capabilities")
       ? response({ available: false, consent_version: consentVersion })
       : response({ error: "central_analysis_unavailable" }, 503);
-  const internal = path.includes("/worker/");
-  if (internal && (!member.can_write || member.id !== env.ANALYZER_MEMBER_ID))
-    return response({ error: "analyzer_access_required" }, 403);
   // Never expose source links, owners, submitted player IDs or lease hashes.
   await env.DB.prepare(
     `UPDATE analysis_jobs SET status='failed', reason='lease_expired',
@@ -113,12 +136,6 @@ export async function centralAnalysis(request, env, member, digest, mapKeys) {
     ).bind(now - 86400),
   ]);
   if (path.endsWith("/worker/claim") && request.method === "POST") {
-    await env.DB.prepare(
-      `INSERT INTO analysis_service(id,last_seen) VALUES(1,?)
-      ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen`,
-    )
-      .bind(now)
-      .run();
     const row = await env.DB.prepare(
       "SELECT * FROM analysis_jobs WHERE status='queued' AND slot=1",
     ).first();
@@ -180,15 +197,6 @@ export async function centralAnalysis(request, env, member, digest, mapKeys) {
   }
   if (!data || typeof data !== "object" || Array.isArray(data))
     return response({ error: "invalid_body" }, 400);
-  if (path.endsWith("/worker/heartbeat")) {
-    await env.DB.prepare(
-      `INSERT INTO analysis_service(id,last_seen) VALUES(1,?)
-      ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen`,
-    )
-      .bind(now)
-      .run();
-    return response({ ok: true });
-  }
   if (!matchPattern.test(data.match_id))
     return response({ error: "invalid_match" }, 400);
   let row = await env.DB.prepare("SELECT * FROM analysis_jobs WHERE match_id=?")

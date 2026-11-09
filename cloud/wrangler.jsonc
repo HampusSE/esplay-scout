@@ -13,7 +13,7 @@
     "APPROVAL_REFERENCE": "provider-owner-approval-reported-by-operator-2026-11-06",
     "INVITES_ENABLED": "true",
     "CENTRAL_ANALYSIS_ENABLED": "false",
-    "ANALYZER_MEMBER_ID": "",
+    "ANALYZER_MEMBER_ID": "gcp-analyzer-20261109",
     "DEMO_DOWNLOAD_HOSTS": ""
   },
   "d1_databases": [

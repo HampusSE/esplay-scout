@@ -264,6 +264,26 @@ test("nekad kvot ger ett besked utan automatiska nya nedladdningsförsök", asyn
   ).toBeFalsy();
 });
 
+test("ett kontos demokvot blockerar inte en annan användares centrala analys", async ({ page, browser }) => {
+  const limited = await setup(page, { denial: 429, local: false, central: true, centralConsent: true });
+  await page.getByRole("button", { name: "Hämta demos från Lag A", exact: true }).click();
+  await expect(page.locator(".esplay-scout-team-actions").first()).toContainText("Ditt Esplay-kontos kvot");
+  await expect(page.locator(".esplay-scout-inline").first()).toContainText("Sparad scouting");
+  expect(limited.posts).toBe(1);
+  const friend = await browser.newContext();
+  try {
+    const other = await friend.newPage();
+    const allowed = await setup(other, { local: false, central: true, centralConsent: true });
+    await other.getByRole("button", { name: "Hämta demos från Lag B", exact: true }).click();
+    await expect(other.locator(".esplay-scout-team-actions").last()).toContainText("1/1 matcher klara");
+    expect(allowed.posts).toBe(1);
+    expect(limited.posts).toBe(1);
+    const calls = await page.evaluate(() => (window as any).messages);
+    expect(calls.some((m: any) => m.type === "pipelineReleaseLatest")).toBe(true);
+    expect(calls.some((m: any) => m.type === "pipelineDownload")).toBe(false);
+  } finally { await friend.close(); }
+});
+
 test("kartval aktiverar knapparna utan omladdning och navigation städar dem", async ({
   page,
 }) => {

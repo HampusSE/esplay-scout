@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import pytest
 from backend.central_worker import analyze, run_one
+from backend.central_worker import Client
 from backend.schema import Match
 from tests.test_pipeline import fixture
 
@@ -82,3 +83,14 @@ def test_parser_timeout_removes_parent_spool_and_does_not_publish(monkeypatch):
     assert not paths[0].exists()
     assert client.calls == [('/v1/analysis/worker/finish', {
         'match_id': JOB['match_id'], 'lease': JOB['lease'], 'success': False})]
+
+
+def test_probe_configuration_does_not_relax_the_normal_download_host_guard(monkeypatch):
+    monkeypatch.setenv('SCOUT_ANALYZER_URL', 'https://synthetic.example')
+    monkeypatch.setenv('SCOUT_ANALYZER_TOKEN', 'synthetic-analyzer-token')
+    monkeypatch.delenv('SCOUT_ANALYZER_TOKEN_FILE', raising=False)
+    monkeypatch.setenv('SCOUT_SYNC_RIGHTS_REFERENCE', 'synthetic-permitted-source')
+    monkeypatch.setenv('SCOUT_DEMO_HOSTS', '')
+    with pytest.raises(ValueError):
+        Client()
+    assert Client(require_hosts=False).hosts == set()

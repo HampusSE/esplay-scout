@@ -1,7 +1,8 @@
 # Drift av den centrala analystjänsten
 
 Detta installeras en gång av tjänstens operatör. Tilläggsanvändare ska inte
-installera Docker, Python eller Node. Ingen server har beställts med dessa filer.
+installera Docker, Python eller Node. En Google Cloud-pilot är nu upprättad; se
+[aktuell driftstatus och provkredit](gcp/README.md).
 
 ## Förutsättningar och separat start
 
@@ -98,7 +99,7 @@ Primärkällor: [OVHcloud](https://www.ovhcloud.com/en/vps/),
 [Scaleway](https://www.scaleway.com/en/pricing/virtual-instances/),
 [Cloudflare Containers](https://developers.cloudflare.com/containers/platform/pricing/).
 
-Rekommendation: behåll befintliga Workers/D1 och börja med **en EU-VPS med
+Tidigare kostnadsförslag (ersatt av Google Cloud-provet): behåll Workers/D1 och använd **en EU-VPS med
 8 GB**. Sätt en preliminär serverbudget på ungefär 100–150 kr/månad, som en
-uppskattning tills moms, valutakurs och slutpris är kontrollerade. Ingen server,
-betaltjänst eller återkommande debitering är aktiverad av denna implementation.
+uppskattning tills moms, valutakurs och slutpris är kontrollerade. Användaren valde därefter Google Cloud Free Trial. Ingen uppgradering till
+betalkonto har gjorts; se pilotguiden ovan.

@@ -52,7 +52,7 @@ async function esplay(
         "Esplay nekade hämtningen. Kontrollera åtkomst och abonnemang.",
       );
     if (response.status === 429)
-      throw Error("Esplays kvot eller anropsgräns är nådd. Försök senare.");
+      throw Error("Ditt Esplay-kontos kvot eller anropsgräns är nådd. Försök senare. Sparad scouting visas som vanligt.");
     if (!response.ok)
       throw Error(
         "Esplay kunde inte slutföra hämtningen (" + response.status + ")",

@@ -978,3 +978,37 @@ test("raderingsspärrade spelare startar ingen central analys", async () => {
   );
   db.close();
 });
+
+test("ansluten arbetare håller heartbeat medan central analys är avstängd utan att få jobb", async () => {
+  const { db, env } = await centralFixture();
+  const j = await (
+    await worker.fetch(readerReq("prepare", centralSource), env)
+  ).json();
+  await worker.fetch(
+    readerReq("download", { ...j, url: "https://demo.example/authorized" }),
+    env,
+  );
+  env.CENTRAL_ANALYSIS_ENABLED = "false";
+  const result = await (
+    await worker.fetch(req("/v1/analysis/worker/claim", {}), env)
+  ).json();
+  assert.equal(result.job, null);
+  assert.equal(result.enabled, false);
+  assert.equal(
+    db.prepare("SELECT status FROM analysis_jobs").get().status,
+    "queued",
+  );
+  assert.ok(
+    db.prepare("SELECT last_seen FROM analysis_service").get().last_seen,
+  );
+  assert.equal(
+    (await worker.fetch(readerReq("worker/heartbeat", {}), env)).status,
+    403,
+  );
+  assert.equal(
+    (await (await worker.fetch(readerReq("capabilities"), env)).json())
+      .available,
+    false,
+  );
+  db.close();
+});

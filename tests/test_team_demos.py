@@ -141,6 +141,33 @@ def test_fetch_pins_redirects_and_bounds_decompression(tmp_path,monkeypatch):
     with pytest.raises(downloads.DownloadError):downloads.fetch_demo('https://demo.example/a',target)
     assert list(tmp_path.iterdir())==[]
 
+@pytest.mark.parametrize('mode',['valid','oversized','unknown_oversized','truncated','wrong_magic'])
+def test_esplay_zstd_demo_is_streamed_and_invalid_output_is_removed(tmp_path,monkeypatch,mode):
+    import zstandard
+    raw=(b'PBDEMS2\0' if mode!='wrong_magic' else b'NOTADEMO')+b'x'*(4*1024*1024)
+    compressed=zstandard.ZstdCompressor(write_content_size=mode!='unknown_oversized').compress(raw)
+    if mode=='truncated':compressed=compressed[:-3]
+    monkeypatch.setattr(downloads,'public_target',lambda url:(downloads.urlsplit(url),['93.184.216.34']))
+    response=io.BytesIO(compressed);response.status=200
+    response.getheader=lambda key,default=None:'zstd' if key=='Content-Encoding' else default
+    class Connection:
+        def __init__(self,host,address):pass
+        def request(self,method,path,headers):pass
+        def getresponse(self):return response
+        def close(self):pass
+    monkeypatch.setattr(downloads,'PinnedConnection',Connection)
+    if mode in ('oversized','unknown_oversized'):monkeypatch.setattr(downloads,'LIMIT',1024)
+    target=tmp_path/'match.dem'
+    if mode=='valid':
+        downloads.fetch_demo('https://demo.example/match.dem',target,allowed_hosts={'demo.example'})
+        assert target.read_bytes()==raw
+        assert not target.with_suffix('.download').exists()
+    else:
+        with pytest.raises((downloads.DownloadError,zstandard.ZstdError)):
+            downloads.fetch_demo('https://demo.example/match.dem',target,allowed_hosts={'demo.example'})
+        assert list(tmp_path.iterdir())==[]
+
+
 def test_report_selects_one_latest_match_and_does_not_lower_habit_thresholds():
     rows=[{'source':'demo','source_id':source,'date':date,'metric':'position_20s','value':value,'round':1,'partial':False} for source,date,value in [('new','2026-11-08T10:00:00Z','Window'),('old','2026-11-07T10:00:00Z','A ramp')]]
     report=latest_match_report(rows)

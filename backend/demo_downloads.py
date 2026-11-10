@@ -62,6 +62,20 @@ def fetch_demo(url,target,allowed_hosts=None):
         else:
             if magic.startswith(b'BZh'):source=bz2.open(archive,'rb')
             elif magic.startswith(b'\x1f\x8b'):source=gzip.open(archive,'rb')
+            elif magic.startswith(b'\x28\xb5\x2f\xfd'):
+                # Esplay serves .dem objects with Content-Encoding: zstd. Decode
+                # the actual bytes; do not trust an extension or a missing header.
+                import zstandard
+                with archive.open('rb') as compressed:
+                    parameters=zstandard.get_frame_parameters(compressed.read(18))
+                    expected=parameters.content_size
+                    if parameters.window_size>128*1024*1024:raise DownloadError('demo_window_too_large')
+                    if expected not in (zstandard.CONTENTSIZE_UNKNOWN,zstandard.CONTENTSIZE_ERROR) and expected>LIMIT:raise DownloadError('demo_too_large')
+                    compressed.seek(0)
+                    with zstandard.ZstdDecompressor(max_window_size=128*1024*1024).stream_reader(compressed,read_across_frames=True) as decoded,target.open('wb') as out:
+                        size=bounded_copy(decoded,out,deadline)
+                    if expected not in (zstandard.CONTENTSIZE_UNKNOWN,zstandard.CONTENTSIZE_ERROR) and size!=expected:raise DownloadError('invalid_demo_archive')
+                source=None
             elif zipfile.is_zipfile(archive):
                 with zipfile.ZipFile(archive) as z:
                     entries=[f for f in z.infolist() if not f.is_dir()]

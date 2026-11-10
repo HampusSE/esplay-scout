@@ -71,4 +71,4 @@ Registret omfattar 51 aktiva Esplay-kartor. På utvecklingsdatorn finns verifier
 - [Mätdefinitioner](docs/METRIKER.md)
 - [Dokumentationsindex och historiska rapporter](docs/README.md)
 
-Cloudflare-piloten är driftsatt. Version 0.6.1 är publicerad som olistad. Version 0.7.0 skickades till Google den 9 november 2026 och väntar på granskning; central demohämtning är fortsatt under införande. Central analystjänst och det förenklade aktiveringsflödet beskrivs i [driftguiden](deploy/README.md). Ingen server behöver installeras av slutanvändaren när den centrala tjänsten är aktiverad.
+Cloudflare-piloten är driftsatt. Version 0.6.1 är publicerad som olistad. Version 0.7.0 skickades till Google den 9 november 2026 och är enligt operatören nu publicerad. Central demohämtning är aktiverad från 10 november och kräver ett separat godkännande i tillägget. Central analystjänst och det förenklade aktiveringsflödet beskrivs i [driftguiden](deploy/README.md). Ingen server behöver installeras av slutanvändaren när den centrala tjänsten är aktiverad.

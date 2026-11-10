@@ -1,5 +1,38 @@
 # Central analys och enkel aktivering
 
+## Aktuell drift, 10 november 2026
+
+Central demoanalys är aktiverad i produktion. Google-arbetaren kör kontinuerligt
+med omstartspolicy och Cloudflare rapporterar `available:true`. Exakt Esplay-värd
+har verifierats från en användares behöriga nedladdning:
+`s3.eu-central-1.wasabisys.com`. Inga wildcard har lagts till.
+
+Den riktiga HTTP-responsen innehöll `Content-Encoding: zstd`; det tidigare
+formatstödet saknade Zstandard och avvisade filen som `invalid_demo_file`.
+Hämtaren stöder nu strömmande Zstandard med begränsning av komprimerad och
+uppackad storlek, tidsgräns, minnesfönster och CS2-header. Ofullständiga/ogiltiga
+filer rensas. TLS-, DNS-, redirect- och värdkontroller kvarstår.
+
+Esplays kvoter kontrolleras genom den inloggade användarens vanliga demolänksanrop.
+En persons nekade åtkomst ändrar inte tjänstens driftflagga eller andras åtkomst.
+Scout har dessutom egna resursgränser (10 reservationer per medlem/dygn och
+100 totalt); dessa är separata från Esplays abonnemang och anges som analyskvot.
+Central beställning kräver användarens uttryckliga samtycke. Ingen ny extension-
+version behövs för denna serveraktivering; 0.7.0 stöder redan central transport.
+
+Verifiering i produktion: en verklig behörig Esplay-länk hämtades från Google-
+servern, Zstandard-filen packades upp och native-parsern verifierade Mirage och
+spelarna. Därefter kördes samma match genom den ordinarie centrala kön:
+`awaiting_link → queued → running → complete`. En annan personlig läsmedlem
+begärde samma match och fick `complete` direkt utan ny länk eller hämtning.
+Scouting-API:t svarade 200 för den andra medlemmen. Ingen ny Esplay-demolänk
+begärdes för testet; den redan godkända tidsbegränsade länken användes.
+Tillfälliga källänksfiler och råa arbetskopior rensades efteråt. Det återstår
+fortfarande ett observerat test i en pågående lobby före matchstart; detta
+serverprov ersätter inte den visuella kontrollen.
+
+Historiken nedan beskriver införandet och de spärrar som gällde före aktiveringen.
+
 ## Analys före implementation, 2026-11-09
 
 Nuvarande läsningar använder Cloudflare Workers/D1, medan alla pipeline-anrop

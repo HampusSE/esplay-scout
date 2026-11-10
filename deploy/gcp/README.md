@@ -1,4 +1,4 @@
-# Google Cloud-pilot, 2026-11-09
+# Google Cloud-pilot, uppdaterad 2026-11-10
 
 Google Cloud Free Trial är aktiverat av operatören. Konsolen visade 2 979,29 kr
 provkredit och slutdatum 8 februari 2027. Ingen uppgradering till betalkonto har
@@ -14,8 +14,8 @@ gjorts. Budgetvarningar är inte kostnadstak.
 - Automatisk stoppgräns: `2027-02-06T00:00:00Z`, före provets slut.
 - Budget: 2 000 SEK för perioden 9 november–7 februari, endast detta projekt,
   före kreditavdrag, med varningar vid 50/80/100 procent.
-- VM:n är startad efter användarens önskemål. Normal analyscontainer väntar på
-  verifierade demovärdar. Befintlig lokal demohämtning har inte stängts av.
+- VM:n är startad efter användarens önskemål. Analyscontainern `scout-analyzer-1` kör kontinuerligt med
+  `restart: unless-stopped`. Befintlig lokal demohämtning har inte stängts av.
 
 Konsolens uppskattning var cirka 55 USD/månad för motsvarande VM med standardval
 av disk. Faktisk disk, publik IPv4 och trafik tillkommer/avviker. Detta är en
@@ -43,7 +43,7 @@ i `/opt/scout/releases/0.7.0`. Tokenfilen ägs av containeranvändare 10001 och 
 läge 0400. Miljöfilen har läge 0600. Privata kartpaket monteras skrivskyddat.
 Operatörens SDK-konfiguration, SSH-nycklar och säkerhetskopior hålls utanför Git.
 
-## Före aktivering av central demohämtning
+## Aktivering och framtida ändringar
 
 1. Verifiera exakta demo- och redirectvärdar från en vanlig behörig Esplay-länk.
    En användares slut på kvot får inte användas som global avstängningssignal.
@@ -57,7 +57,10 @@ Operatörens SDK-konfiguration, SSH-nycklar och säkerhetskopior hålls utanför
    0.7.0 skickas tidigare som begränsad pilot med central hämtning avstängd;
    Google tog emot versionen för granskning den 9 november.
 
-`CENTRAL_ANALYSIS_ENABLED=false` markerar denna ännu ofärdiga driftsättning.
+`CENTRAL_ANALYSIS_ENABLED=true` är driftsatt sedan 10 november. Esplays verifierade
+filvärd är `s3.eu-central-1.wasabisys.com`, och hämtaren hanterar dess Zstandard-
+komprimerade `.dem`-objekt. Docker-imagen `scout-analyzer:zstd` är testad och
+installerad som `scout-analyzer:latest` för Compose-projektet `scout`.
 Esplays personliga kvoter ändrar aldrig flaggan. Kvotfel ska släppa den aktuella
 reservationen, visa ett personligt besked och behålla sparad scouting. Inga
 Esplay-kakor eller lösenord skickas till servern. Råa demos sparas inte i D1.
@@ -77,3 +80,13 @@ Frivillig paus för att spara kredit: `gcloud compute instances stop` med samma
 projekt och zon. Återstart sker med `instances start`. Radera inte disk eller
 privat konfiguration vid en paus. Provets slut kräver ett nytt driftbeslut;
 automatisk stoppgräns är ingen garanti mot alla andra resurskostnader.
+
+Återstart av installerad analyscontainer (root på VM:n):
+
+```text
+docker compose --project-name scout --project-directory /opt/scout/releases/0.7.0/deploy -f /opt/scout/releases/0.7.0/deploy/compose.yaml up -d --no-build
+```
+
+Compose-projektkatalogen måste vara `deploy` så att miljöfil, tokenfil och privata
+kartpaket hittas. Byggkontexten är dess överordnade källkatalog. Ingen publik
+HTTP-port behövs. Se `docs/CENTRAL-ANALYS.md` för verifiering och samtycke.

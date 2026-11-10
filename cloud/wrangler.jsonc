@@ -12,9 +12,9 @@
     "SHARING_ALLOWED": "true",
     "APPROVAL_REFERENCE": "provider-owner-approval-reported-by-operator-2026-11-06",
     "INVITES_ENABLED": "true",
-    "CENTRAL_ANALYSIS_ENABLED": "false",
+    "CENTRAL_ANALYSIS_ENABLED": "true",
     "ANALYZER_MEMBER_ID": "gcp-analyzer-20261109",
-    "DEMO_DOWNLOAD_HOSTS": ""
+    "DEMO_DOWNLOAD_HOSTS": "s3.eu-central-1.wasabisys.com"
   },
   "d1_databases": [
     {

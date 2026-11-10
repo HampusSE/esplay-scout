@@ -4,6 +4,10 @@ Detta installeras en gång av tjänstens operatör. Tilläggsanvändare ska inte
 installera Docker, Python eller Node. En Google Cloud-pilot är nu upprättad; se
 [aktuell driftstatus och provkredit](gcp/README.md).
 
+Central analys är aktiverad sedan 10 november 2026. Esplays filvärd har verifierats,
+Zstandard-formatet stöds och verklig central köanalys med delad återanvändning har
+testats. Instruktionerna nedan gäller installation eller framtida återställning.
+
 ## Förutsättningar och separat start
 
 - Linux x86-64 och Docker Compose. Börja med en EU-server med 8 GB RAM för

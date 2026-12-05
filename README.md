@@ -8,7 +8,9 @@ A small Chrome/Brave extension I made for CS2. It shows scouting reports next to
 
 ## Try it
 
-Download the ZIP from [Releases](https://github.com/HampusSE/esplay-scout/releases/latest), extract it, and select the extracted folder through **Load unpacked** at `chrome://extensions` (enable developer mode first).
+[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef). The listing is unlisted, so use this direct link.
+
+For manual installation, download the ZIP from [Releases](https://github.com/HampusSE/esplay-scout/releases/latest), extract it, and select the extracted folder through **Load unpacked** at `chrome://extensions` (enable developer mode first).
 
 If you build from source instead, load `extension/dist`.
 

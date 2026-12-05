@@ -36,6 +36,7 @@ for (const file of [
 ])
   await copyFile("extension/" + file, outdir + "/" + file);
 await copyFile("shared/design.css", outdir + "/design.css");
+await copyFile("LICENSE", outdir + "/LICENSE");
 await mkdir(outdir + "/icons");
 for (const size of [16, 32, 48, 128])
   await copyFile(

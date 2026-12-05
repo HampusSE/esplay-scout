@@ -6,7 +6,7 @@ För varje spelare, runda och mättid 10/20/30 sekunder väljs det närmaste lev
 
 För demoimport krävs parser v2: frysslut är den första observerade livepositionstiden efter en faktisk freeze-period inom rundgruppen. Ett avslutssegment från föregående runda används inte. Äldre demoimporters tidsmått visas först efter omimport med v2. Grupper utan observerad freeze-till-live-övergång hoppas över.
 
-Positioner identifieras i ordningen manuell höjdbegränsad region, begränsad närhet, mellan två tillräckligt nära områden och annars inget namn. Osäkra namn är null och räknas aldrig som påhittade regioner. Nämnaren behåller alla mätbara levande positioner, även när inget namn kan ges. Koordinater visas endast som punkter på radarn, inte som text. Se [PRODUKTITERATION.md](PRODUKTITERATION.md) för metodens gränser och karttäckning.
+Positioner identifieras i ordningen manuell höjdbegränsad region, begränsad närhet, mellan två tillräckligt nära områden och annars inget namn. Osäkra namn är null och räknas aldrig som påhittade regioner. Nämnaren behåller alla mätbara levande positioner, även när inget namn kan ges. Koordinater visas endast som punkter på radarn, inte som text. Se [kartdokumentationen](KARTOR.md) för karttäckning.
 
 Täljare: antalet mätbara rundor i den vanligaste regionen/cellen. Nämnare: alla mätbara rundor för den spelaren, kartan, sidan och mättiden. Rå andel är täljare/nämnare. Matchantal avser unika källor och matchnycklar.
 

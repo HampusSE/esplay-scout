@@ -1,27 +1,28 @@
-# Documentation
+# Development
 
-Start with the [project README](../README.md) for local setup and extension installation. Most detailed guides are in Swedish.
+`extension/` is the browser extension, `web/` the React dashboard, and `backend/` the Python demo analyzer. `cloud/` contains the optional shared API.
 
-## Development and operation
+## Checks
 
-- [Metric definitions](METRIKER.md)
-- [Map support, coordinates, and attribution](KARTOR.md)
-- [Demo import](IMPORT.md)
-- [Central analysis design](CENTRAL-ANALYS.md)
-- [Central analyzer deployment and personal activation](../deploy/README.md)
-- [Google Cloud pilot setup](../deploy/gcp/README.md)
-- [Pilot access and deletion procedures](DRIFT-0.5.md)
-- [Chrome Web Store submission notes](CHROME-WEB-STORE.md)
+```powershell
+npm run check
+.venv/Scripts/python -m pytest -q
+npm run test:cloud
+npm run build
+npx playwright install chromium
+npm run test:e2e
+.venv/Scripts/python scripts/package-extension.py
+```
 
-Deployment guides contain details of the original pilot. Check the actual service configuration before using them to describe a running deployment.
+Keep the local backend running for browser tests. CI starts it automatically and uses synthetic data. Tests needing your own demo or map assets use `SCOUT_TEST_DEMO` and `SCOUT_LOCAL_MAP_TESTS`.
 
-## Historical notes
+The extension ZIP and checksum are written to `release/`. Run `node scripts/capture-store-assets.mjs` to generate demo screenshots.
 
-Release, QA, compatibility, and implementation reports describe the version and checks named in each document. Keep them as development history, not as current setup instructions.
+## More details
 
-- [0.6.1 release notes](RELEASE-0.6.1.md)
-- [0.6.0 release notes](RELEASE-0.6.0.md)
-- [0.5.2 release notes](RELEASE-0.5.2.md)
-- [0.5 implementation and verification](GENOMFORANDE-0.5.md)
+- [Demo imports](IMPORT.md)
+- [How the stats are calculated](METRIKER.md)
+- [Maps and attribution](KARTOR.md)
+- [Hosting the central analyzer](../deploy/README.md)
 
-Private demos, databases, connection files, and extracted Valve map assets are not part of the source distribution.
+Keep demos, databases, access tokens, and extracted game assets out of Git.

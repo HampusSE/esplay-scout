@@ -1,12 +1,6 @@
-# Drift av den centrala analystjänsten
+# Central analyzer
 
-Detta installeras en gång av tjänstens operatör. Tilläggsanvändare ska inte
-installera Docker, Python eller Node. En Google Cloud-pilot är nu upprättad; se
-[aktuell driftstatus och provkredit](gcp/README.md).
-
-Central analys är aktiverad sedan 10 november 2026. Esplays filvärd har verifierats,
-Zstandard-formatet stöds och verklig central köanalys med delad återanvändning har
-testats. Instruktionerna nedan gäller installation eller framtida återställning.
+Optional setup for hosting shared demo analysis. Extension users do not need to run this service. The examples below use the original service names; use your own Worker, database, and member IDs for a separate deployment.
 
 ## Förutsättningar och separat start
 
@@ -76,34 +70,3 @@ En användare kan beställa serveranalys med sin läsmedlem efter separat aktivt
 samtycke; användaren får aldrig analystjänstens skrivrätt. Samtycket gäller nya
 beställningar och stoppar inte ett redan mottaget jobb. En dags rullande gräns är
 tio reservationer per medlem och hundra totalt. Även misslyckade försök räknas.
-
-## Verifiera före utrullning
-
-1. Ren Linux-build och native-import, därefter samma godkända demo som lokalt.
-2. Två olika läsmedlemmar begär samma match och bara en får en nedladdningslease.
-3. Bekräfta att analysen publiceras och syns i den andra användarens lobby med
-   localhost avstängt. Testa dessutom en faktisk lobby före matchstart.
-4. Stäng av arbetaren: nya beställningar ska stoppas, sparade profiler ska finnas.
-5. Kontrollera att råfiler och krypterade länkar rensas, att inga hemligheter finns
-   i loggar, och att kvoter/omstart beter sig som de automatiska testerna.
-6. Granska butikens datadeklaration och publicera först därefter 0.7.0. Paketet
-   får inte beskrivas som fullt fungerande central analys före dessa kontroller.
-
-## Kostnadsbedömning, 2026-11-09
-
-| Alternativ | Kontrollerad information | Bedömning för denna implementation |
-| --- | --- | --- |
-| OVHcloud VPS-2 | Publika globala sidan visar 4 vCores, 8 GB RAM och från 8,50 USD/månad. Slutpris, moms, avtalsperiod och EU-lager kontrolleras i svensk beställning. | Kandidat till billig pilotdrift med förutsägbar månadsavgift. |
-| Hetzner Cloud | EU-drift och Linux/Docker stöds; planpriser var inte läsbara i den aktuella publika kalkylatorn. | Jämför en x86-server med 8 GB i beställningen, utan att anta ett gammalt pris. |
-| Scaleway DEV1-L | 4 vCPU, 8 GB, cirka 31,27 EUR/månad före skatt för själva instansen. | Dyrare än OVH:s annonserade frånpris; disk och IP behöver jämföras separat. |
-| Cloudflare Containers | Workers Paid från 5 USD/månad plus användning över inkluderade nivåer. | Den nu byggda pollande arbetaren passar en VPS. För att få lönsam avstängning mellan jobb behövs en separat väckningsadapter; 5 USD är inte ett löfte om totalpriset. |
-
-Primärkällor: [OVHcloud](https://www.ovhcloud.com/en/vps/),
-[Hetzner](https://www.hetzner.com/cloud/),
-[Scaleway](https://www.scaleway.com/en/pricing/virtual-instances/),
-[Cloudflare Containers](https://developers.cloudflare.com/containers/platform/pricing/).
-
-Tidigare kostnadsförslag (ersatt av Google Cloud-provet): behåll Workers/D1 och använd **en EU-VPS med
-8 GB**. Sätt en preliminär serverbudget på ungefär 100–150 kr/månad, som en
-uppskattning tills moms, valutakurs och slutpris är kontrollerade. Användaren valde därefter Google Cloud Free Trial. Ingen uppgradering till
-betalkonto har gjorts; se pilotguiden ovan.

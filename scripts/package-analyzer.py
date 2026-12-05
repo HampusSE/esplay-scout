@@ -8,7 +8,7 @@ import tarfile
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
-names = {'.dockerignore', 'requirements.txt', 'deploy/analyzer.Dockerfile', 'deploy/compose.yaml'}
+names = {'LICENSE', '.dockerignore', 'requirements.txt', 'deploy/analyzer.Dockerfile', 'deploy/compose.yaml'}
 names.update(str(p.relative_to(root)).replace('\\', '/') for p in (root / 'backend').glob('*.py'))
 names.update({'backend/map-data.json', 'backend/esplay-pool.json'})
 output = root / 'release' / ('scout-analyzer-' + version + '.tar.gz')

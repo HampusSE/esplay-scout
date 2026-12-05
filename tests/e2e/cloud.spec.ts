@@ -215,7 +215,14 @@ test("bakgrundsprocessen skickar central analys till molnet och aldrig till loca
   page,
 }) => {
   const origin = "https://esplay-scout-shared.seeberghampus.workers.dev";
-  await page.goto("/");
+  // Run the background script without the dashboard's own API polling.
+  await page.route("**/background-test", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>Background test</title>",
+    }),
+  );
+  await page.goto("/background-test");
   let local = 0,
     prepared = 0;
   await page.route("http://127.0.0.1:8000/api/**", (r) => {

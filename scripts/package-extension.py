@@ -9,6 +9,7 @@ root = Path(__file__).resolve().parents[1]
 build = root / "extension" / "dist"
 manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
 allowed = [
+    "LICENSE",
     "manifest.json",
     "background.js",
     "content.js",

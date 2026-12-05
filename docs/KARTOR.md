@@ -1,6 +1,6 @@
 # Kartor och positionsnamn
 
-Aktuellt register och verifierade pooler beskrivs i [PRODUKTITERATION.md](PRODUKTITERATION.md). Registret har 51 aktiva Esplay-poster, nio i matchmakingpoolen. Sex kartor har tillgänglig huvudbild, Nuke har endast övre bild och 44 kartor har ännu ingen verifierad radarbild i projektet. Kalibrering finns för tio kartor, men en transform ersätter inte en saknad bild.
+Registret har 51 aktiva Esplay-poster, nio i matchmakingpoolen. Sex kartor har tillgänglig huvudbild, Nuke har endast övre bild och 44 kartor har ännu ingen verifierad radarbild i projektet. Kalibrering finns för tio kartor, men en transform ersätter inte en saknad bild.
 
 ## Licensierade illustrationer
 

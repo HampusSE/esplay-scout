@@ -1,44 +1,30 @@
-# Behörig lokal import
+# Demo imports
 
-## Verifierat och overifierat
+Start the local backend and open http://127.0.0.1:8000 to import a CS2 `.dem` file. Set `SCOUT_DEMO_INBOX` to watch a folder for new demos. Original files stay in place; the queue removes its own working copies after processing.
 
-Demoimport har testats mot en verklig offentlig CS2-demo. Esplays kompakta v1-format är endast rekonstruerat från den offentliga klientens decoder och testat med syntetiska poster. Ett autentiskt Esplay-payload saknas fortfarande. Webbläsaranslutningen kunde inte återanslutas under implementeringen. Ingen replaytoken eller sessionsinformation har extraherats.
+## JSON fixtures
 
-Den tidigare synliga replayen för `HpRFnHfVjCBQ` visade Vertigo, förstahandsrundan, skade- och dödshändelser. Nästa runda öppnade Premium-prompten. Ingen ytterligare runda användes.
-
-## Esplays laddningsflöde
-
-Den offentliga klienten anropar en replay-extraktion, kontrollerar status och laddar därefter ett kompakt JSON-dokument. Klienten använder en tillfällig replaytoken och kan få `data_url` och `round_limit`. Dessa är inte en rättighetskontroll för vår app. Scout gör inga sådana anrop och försöker inte hämta fler rundor.
-
-Den undersökta decodern stöder radarrelativa X/Y, Z, vinkel, tidsstämplar i millisekunder, spelardeltan, hälsovärden, skott, granater, skada, kills och bombhändelser. Positionernas verkliga provfrekvens och kartorientering har ännu inte verifierats mot ett payload. Höjdgränser används för kartvåningar. Numeriska Steam64-värden kan redan vara avrundade av JavaScript och används därför inte för matchöverskridande identitet.
-
-`decode_esplay(raw, source_id, authorized_rounds)` är en experimentell lokal funktion. Den kräver explicit lista över behöriga rundnummer och behandlar inga andra rundor. Den är inte exponerad som automatisk nätimport. Den bevarar ännu inte alla avancerade eventfält; ingen avancerad analys bygger på den.
-
-## Normaliserat JSON
-
-API: `POST /api/import/json` med `Content-Type: application/json`. Överflödiga fält avvisas. Skicka aldrig HAR-filer eller objekt med auth-data.
-
-Nedan är ett **syntetiskt formatprov**, inte en verklig spelares statistik:
+`POST /api/import/json` accepts normalized match data. This example is synthetic:
 
 ```json
 {
   "version": 1,
   "source": "synthetic",
-  "source_id": "syntetiskt-formatprov",
+  "source_id": "example-match",
   "map": "de_test",
   "coordinate_space": "radar",
   "completeness": "partial",
-  "players": [{"id": "testspelare", "name": "Syntetiskt prov"}],
+  "players": [{"id": "example-player", "name": "Example"}],
   "rounds": [{
     "number": 1, "start": 0, "freeze_end": 1000, "end": 40000,
-    "positions": [{"player_id": "testspelare", "t": 11000, "x": 0.2, "y": 0.4, "side": "ct", "alive": true}],
+    "positions": [{"player_id": "example-player", "t": 11000, "x": 0.2, "y": 0.4, "side": "ct", "alive": true}],
     "events": []
   }]
 }
 ```
 
-Matchdatum är valfritt ISO 8601-fält `played_at`. Steam-ID:n ska skickas som strängar. Om stabil identitet saknas ska ID:t vara matchspecifikt, exempelvis `esplay:matchnyckel:spelarnummer`. Gissa aldrig att två likadana namn är samma person.
+`played_at` is an optional ISO 8601 date. Send SteamID64 values as strings to avoid rounding. Players without a stable identity need match-specific IDs; matching display names aren't enough.
 
-## För att verifiera Esplay-adaptern
+The local `decode_esplay` adapter is experimental and accepts an explicit list of permitted round numbers. It has synthetic tests but has not been validated against an authentic compact replay export. It does not automatically fetch replay data.
 
-Behövs: ett legitimt exporterat prov med endast den behöriga första rundan, utan URL-token, cookies eller autentiseringshuvuden. Ett alternativ är att importera samma matchs legitimt nedladdade demo. Jämför minst tre positioner, ett event och frysslut i den synliga replayen. Behåll privata prov utanför Git.
+Use demos you are allowed to access. Keep raw demos, account information, and authentication headers out of Git.

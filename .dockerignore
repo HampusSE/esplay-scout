@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!backend/
+!backend/**
+backend/__pycache__/
+!deploy/
+!deploy/analyzer.Dockerfile

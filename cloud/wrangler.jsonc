@@ -1,0 +1,64 @@
+{
+  "name": "esplay-scout-shared",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-06",
+  "workers_dev": true,
+  "triggers": {
+    "crons": [
+      "0 3 * * *"
+    ]
+  },
+  "vars": {
+    "SHARING_ALLOWED": "true",
+    "APPROVAL_REFERENCE": "provider-owner-approval-reported-by-operator-2026-11-06",
+    "INVITES_ENABLED": "true",
+    "CENTRAL_ANALYSIS_ENABLED": "true",
+    "ANALYZER_MEMBER_ID": "gcp-analyzer-20261109",
+    "DEMO_DOWNLOAD_HOSTS": "s3.eu-central-1.wasabisys.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "esplay-scout",
+      "database_id": "fa69cd61-d76d-441e-b3f1-7a0d02598d8a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 0.1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "ratelimits": [
+    {
+      "name": "INGRESS_LIMIT",
+      "namespace_id": "2026110701",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    },
+    {
+      "name": "MEMBER_LIMIT",
+      "namespace_id": "2026110702",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    }
+  ],
+  "send_metrics": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  }
+}

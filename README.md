@@ -1,38 +1,26 @@
-# Scout för Esplay
+# Scout for Esplay
 
-Fristående CS2-scouting direkt under spelarnamnen i Esplays matchlobby. **Inte skapat av, anslutet till eller en officiell produkt från Esplay eller Valve.** Utvecklingsversion 0.7.0. Central analys är ännu inte aktiverad i drift.
+A browser extension that shows CS2 scouting reports next to player names in an Esplay match lobby. Reports use demo data and are filtered by the selected map and CT/T side.
 
-## Vad som fungerar
+Scout is an independent project, not affiliated with Esplay or Valve. The interface is in Swedish.
 
-- Sparad scouting visas per vald karta och CT/T-sida, även före matchstart och medan nya importer behandlas.
-- Eget lag identifieras från det inloggade Esplay-kontot. SteamID64 är statistikens fasta spelaridentitet; namnlikhet skapar aldrig en koppling.
-- Alla lobbyspelares SteamID64 verifieras automatiskt via deras stabila Esplay-ID. Sparad scouting hämtas direkt med SteamID64, även när den centrala databasen saknar Esplay-koppling. Ingen demohämtning eller analystjänst krävs för detta. Se [0.6.1](docs/RELEASE-0.6.1.md).
-- Personlig läsåtkomst ger gemensam scouting från Cloudflare utan lokal Python-tjänst. Tio spelaruppslag kan samlas till ett anrop.
-- Valfri lokal demoanalys, deduplicerad importkö, bevakad importmapp och aktivt vald delning av verifierade Esplay-importer. Råa demos och röster laddas inte upp.
-- Kompatibilitet med Esplay Enhancer; inställningsknappen dockar under dess panel och får egen topposition utan Enhancer.
+![Scout reports in a demonstration match lobby](docs/images/lobby.png)
 
-Med lagknapparna i lobbyn kan du hämta **en senaste tillgänglig demo per spelare på vald karta**, inom Esplays åtkomst och kvoter. Kräver den anslutna analystjänsten. En match visas som en avgränsad observation, inte ett etablerat spelmönster. Se [0.6.0](docs/RELEASE-0.6.0.md). Underlag saknas ibland; Scout gissar inte aggression, re-peek eller taktiska rotationer. Installationsguiden kan slutföras utan tio filer.
+*The screenshot uses synthetic players and match data.*
 
-## Använda piloten
+## What it does
 
-Utvecklingsversion 0.7.0 innehåller personlig kodaktivering, central jobbkö och
-en Docker-paketerad analystjänst. Detta är testad implementation, **inte en
-aktiverad central analystjänst i produktion**. Se [analys och avgränsning](docs/CENTRAL-ANALYS.md)
-och [driftguide och kostnadsförslag](deploy/README.md).
+- Shows saved scouting before a match starts, including while new demos are being processed.
+- Links players through verified Esplay IDs and SteamID64 rather than display-name matching.
+- Imports CS2 demos through a local analysis service, with a queue and an optional watched folder.
+- Reads shared reports through a hosted service. Central demo analysis requires personal access, separate consent, and an available analysis worker.
+- Displays the amount of evidence behind a report. A single match is an observation, not an established playing pattern.
 
-Dashboarden öppnas direkt i tillägget och fungerar utan en lokal webbserver. Importera din personliga läsanslutning där för att läsa molnets spelare och profiler. Lokal demoimport är valfri och kräver den separata analystjänsten. Se [rättningen i 0.5.2](docs/RELEASE-0.5.2.md).
+Map support varies. The repository includes seven attributed SVG radar maps; some position analysis requires additional local map assets that are not distributed here. See [map support and attribution](docs/KARTOR.md) and [metric definitions](docs/METRIKER.md).
 
-Ladda det byggda `extension/dist` som uppackat tillägg i Brave/Chrome, eller använd ZIP-paketet för en kontrollerad distribution. Uppdatera ett redan laddat tillägg i `brave://extensions` och ladda sedan om Esplay.
+## Run locally
 
-Öppna Scout-symbolen på Esplay → **Profil och delning** och importera din personliga **läsfil** under **Anslut till piloten**. Filen innehåller din egen åtkomst och får inte publiceras. Ingen bidrags- eller administratörsnyckel ingår i distributionspaketet. Se [pilotdrift](docs/DRIFT-0.5.md) för utfärdande av separata åtkomster.
-
-- [Tjänst och friståendetext](https://esplay-scout-shared.seeberghampus.workers.dev/)
-- [Integritet och matchdata](https://esplay-scout-shared.seeberghampus.workers.dev/privacy)
-- Support/dataskydd: seeberghampus@gmail.com
-
-## Lokal utveckling och valfri demoanalys
-
-Python och Node.js behövs för källbygge. Skapa en lokal Python-miljö och installera utvecklingsberoenden:
+Use Node.js 22 and Python 3.12 to match CI. Run these commands from the repository root in PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -42,33 +30,55 @@ npm run build
 .venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-En ren körmiljö behöver enbart `requirements.txt`. Gränssnittet nås på http://127.0.0.1:8000. Egna `.dem`-filer importeras där eller via installationsguiden. Importmappen väljs med `SCOUT_DEMO_INBOX` och sparas lokalt. Endast köarbetarens arbetskopia raderas efter lyckad analys, aldrig användarens ursprungliga fil.
+On macOS or Linux, replace `.venv/Scripts/python` with `.venv/bin/python`.
 
-SQLite innehåller normaliserade matchdata och härledda mått. Uppgradering från tidigare dubbellagring validerar data och skapar en lokal SQLite-backup före borttagning av överflödiga tabeller. `data/` och säkerhetskopior är privata och ignoreras av Git.
+Open <http://127.0.0.1:8000> to import your own `.dem` files and inspect reports. Local data is stored in SQLite under `data/`, which is ignored by Git. Set `SCOUT_DEMO_INBOX` to enable a watched import folder. The import queue removes its working copy after successful analysis, not the original file.
 
-## Kontroll och paketering
+To load the extension:
 
-```text
+1. Open `chrome://extensions` or `brave://extensions` and enable developer mode.
+2. Select **Load unpacked** and choose `extension/dist`.
+3. Open an Esplay match lobby. After rebuilding, reload the extension and the Esplay page.
+
+The extension's dashboard also works without a local web server when connected to the hosted service. Hosted access is invitation-based: activate a personal code under **Profil och delning → Aktivera Scout**, or import an existing personal connection file. Building the project does not grant hosted access. Keep connection files private.
+
+## Project layout
+
+| Directory | Purpose |
+| --- | --- |
+| `extension/` | TypeScript browser extension and lobby integration |
+| `web/` | React dashboard |
+| `backend/` | FastAPI service, demo parsing, SQLite storage, and analysis queue |
+| `cloud/` | Cloudflare Worker, D1 migrations, and shared scouting API |
+| `deploy/` | Docker-based central analyzer and operator setup |
+| `tests/` | Python regression tests and Playwright browser tests |
+
+See the [documentation index](docs/README.md) for deployment instructions and earlier release notes. Those notes record past checks; they do not establish the current availability of the hosted service.
+
+## Checks
+
+```powershell
 npm run check
-python -m pytest -q
+.venv/Scripts/python -m pytest -q
 npm run test:cloud
 npm run build
+npx playwright install chromium
 npm run test:e2e
-python scripts/package-extension.py
+.venv/Scripts/python scripts/package-extension.py
 ```
 
-Webbläsartester kräver en körande lokal tjänst. CI startar en isolerad tjänst och skapar tydligt syntetiska testmatcher; ingen privat databas används. Ett legitimt demoprov kan anges med `SCOUT_TEST_DEMO`. Privata kartpaket testas separat via `SCOUT_LOCAL_MAP_TESTS` och publiceras aldrig i CI eller paketet.
+For local browser tests, keep the backend running on port 8000. CI starts its own service and imports synthetic fixtures. Tests that need a real demo or private map assets are opt-in through `SCOUT_TEST_DEMO` and `SCOUT_LOCAL_MAP_TESTS`.
 
-Butikspaketet skapas från en uttrycklig fillista, med manifest i roten och intilliggande SHA-256. Inga källfiler, hemligheter, matcher, kartbilder eller andra byggrester följer med. Ikoner har egen vektorkälla; demonstrationsbilder skapas med `node scripts/capture-store-assets.mjs`.
+The packaging script writes a ZIP and SHA-256 checksum under `release/`, using an explicit list of extension files. To reproduce the demonstration screenshots after building:
 
-## Kartor och dokumentation
+```text
+node scripts/capture-store-assets.mjs
+```
 
-Registret omfattar 51 aktiva Esplay-kartor. På utvecklingsdatorn finns verifierad lokal spelgeometri för tio och kalibrerade radarbilder för elva. Övriga kartor saknar delar av analysstödet. Lokalt extraherade Valve-tillgångar distribueras inte. De sju redistribuerbara SVG-radarerna har separat attribution i [kartdokumentationen](docs/KARTOR.md).
+## Data and assets
 
-- [Genomförande och verifiering 0.5](docs/GENOMFORANDE-0.5.md)
-- [Cloudflare, åtkomst och radering](docs/DRIFT-0.5.md)
-- [Chrome Web Store-underlag och kvarvarande publiceringskrav](docs/CHROME-WEB-STORE.md)
-- [Mätdefinitioner](docs/METRIKER.md)
-- [Dokumentationsindex och historiska rapporter](docs/README.md)
+Raw demos and voice recordings are not uploaded as scouting contributions. Shared analysis contains derived match observations. See the [privacy page](https://esplay-scout-shared.seeberghampus.workers.dev/privacy) for the hosted service's data handling.
 
-Cloudflare-piloten är driftsatt. Version 0.6.1 är publicerad som olistad. Version 0.7.0 skickades till Google den 9 november 2026 och är enligt operatören nu publicerad. Central demohämtning är aktiverad från 10 november och kräver ett separat godkännande i tillägget. Central analystjänst och det förenklade aktiveringsflödet beskrivs i [driftguiden](deploy/README.md). Ingen server behöver installeras av slutanvändaren när den centrala tjänsten är aktiverad.
+Third-party map artwork retains its attribution in [docs/KARTOR.md](docs/KARTOR.md). Extracted Valve map assets, private databases, access tokens, and personal connection files must stay outside the repository and release packages.
+
+Support: seeberghampus@gmail.com

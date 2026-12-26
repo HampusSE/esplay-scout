@@ -15,10 +15,11 @@
     <main>
       <h1 id="map">Matchöversikt</h1>
       <p id="status" role="status">
-        Öppna en match på Esplay för att se spelarnas rapporter.
+        Öppna en match på Esplay för att jämföra kartor och skriva
+        spelaranteckningar.
       </p>
       <section id="lobby" hidden>
-        <div class="controls">
+        <div class="controls" id="controls">
           <label for="side">Sida att scouta</label>
           <select id="side" class="field">
             <option value="ct">CT</option>
@@ -32,8 +33,13 @@
           Visa matchöversikt
         </button>
       </section>
-      <button id="open" class="button button-secondary">Öppna scouting</button>
-      <button id="import" class="button button-ghost">Anslut Scout</button>
+      <section id="notes" hidden></section>
+      <footer>
+        <button id="open" class="button button-secondary">
+          Öppna scouting
+        </button>
+        <button id="import" class="button button-ghost">Anslut Scout</button>
+      </footer>
     </main>
     <script src="popup.js"></script>
   </body>

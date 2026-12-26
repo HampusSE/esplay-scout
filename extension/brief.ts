@@ -1,12 +1,14 @@
+import { LobbyHistory } from "./history";
+import { matchForm, teamName, type Room } from "./form";
+import { quickRead } from "./reads";
 import { element } from "./dom";
 import { position, sample, share, quality, type Scout } from "./evidence";
 import type { User } from "./identity";
 
 export type Entry = { user: User; report?: Scout };
-type State = {
+type State = Room & {
   map: string;
   side: string;
-  own?: number;
   entries: Entry[];
   details: boolean;
   tags: boolean;
@@ -15,6 +17,7 @@ type Actions = {
   side: (side: string) => void;
   detail: (entry: Entry) => void;
   settings: () => void;
+  connect: () => void;
 };
 
 function group(label: string) {
@@ -35,6 +38,13 @@ function control(title: string, action: () => void, active?: boolean) {
 
 export class MatchBrief {
   private state?: State;
+  private history = new LobbyHistory();
+  private view?: "reports" | "history";
+  private explicitTeam = false;
+  private refreshView = () => {
+    this.signature = "";
+    if (this.dialog?.open) this.render();
+  };
   private dialog?: HTMLDialogElement;
   private team?: number;
   private seconds = 20;
@@ -47,7 +57,15 @@ export class MatchBrief {
     const entries = this.state?.entries ?? [];
     return {
       map: this.state?.map,
-      players: entries.length,
+      players: this.state?.users.length ?? 0,
+      roster:
+        this.state?.users.map(({ id, username, team }) => ({
+          id,
+          username,
+          team,
+        })) ?? [],
+      own: this.state?.own,
+      waiting: this.state && !this.state.mapId,
       loading: entries.some((e) => !e.report),
       needsConnection: entries.some(
         (e) => e.report?.status === "connection_required",
@@ -57,6 +75,9 @@ export class MatchBrief {
     };
   }
   clear() {
+    this.history.reset();
+    this.view = undefined;
+    this.explicitTeam = false;
     this.state = undefined;
     this.team = undefined;
     this.dialog?.close();
@@ -64,13 +85,20 @@ export class MatchBrief {
     this.dialog = undefined;
   }
   update(state: State) {
-    if (!this.state) this.team = undefined;
+    if (!this.explicitTeam && this.state?.own !== state.own)
+      this.team = undefined;
+    if (this.state?.mapId !== state.mapId) this.view = undefined;
+    this.history.sync(state.match, state.users, state.size);
     this.state = state;
     if (this.dialog?.open) this.render();
   }
   open(root: ShadowRoot, team?: number) {
     if (!this.state) return false;
-    if (team) this.team = team;
+    if (team) {
+      this.team = team;
+      this.explicitTeam = true;
+      this.view = undefined;
+    }
     if (!this.dialog?.isConnected) {
       const dialog = element("dialog");
       this.dialog = dialog;
@@ -93,7 +121,27 @@ export class MatchBrief {
     if (!this.team || !teams.includes(this.team))
       this.team = teams.find((t) => t !== s.own) ?? teams[0];
     const visible = s.entries.filter((e) => e.user.team === this.team);
+    const noReports =
+      visible.length === 0 ||
+      visible.every(
+        (e) =>
+          e.report &&
+          [
+            "connection_required",
+            "offline",
+            "unsupported",
+            "missing",
+            "waiting",
+          ].includes(e.report.status),
+      );
+    const showHistory =
+      !s.mapId || this.view === "history" || (!this.view && noReports);
     const signature = JSON.stringify([
+      s.pool,
+      s.size,
+      s.self,
+      s.users.map((u) => [u.id, u.team, u.username]),
+      showHistory,
       teams,
       s.map,
       s.side,
@@ -102,7 +150,7 @@ export class MatchBrief {
       s.details,
       this.team,
       this.seconds,
-      visible,
+      showHistory ? [] : visible,
     ]);
     if (this.signature === signature) return;
     this.signature = signature;
@@ -112,17 +160,45 @@ export class MatchBrief {
         ? active.getAttribute("aria-label") || active.textContent
         : null;
     const scroll = d.scrollTop;
+    const expanded = Array.from(
+      d.querySelectorAll<HTMLDetailsElement>(".map-form details[open]"),
+    ).map((row) => row.dataset.map);
+    const openGroups = Array.from(
+      d.querySelectorAll<HTMLDetailsElement>(".pairs details[open]"),
+    ).map((row) => row.dataset.group);
     const header = element("div");
     header.className = "header";
     const title = element("div");
     title.append(
       element("small", "SCOUT   /   MATCHÖVERSIKT"),
-      element("h2", s.map),
+      element("h2", s.mapId ? s.map : "Kartval"),
     );
     const close = control("×", () => d.close());
     close.className = "close";
     close.setAttribute("aria-label", "Stäng matchöversikt");
-    header.append(title, close);
+    const tabs = group("Matchvy");
+    tabs.classList.add("views");
+    if (s.mapId) {
+      tabs.append(
+        control(
+          "Rundstart",
+          () => {
+            this.view = "reports";
+            this.render();
+          },
+          !showHistory,
+        ),
+        control(
+          "Matchhistorik",
+          () => {
+            this.view = "history";
+            this.render();
+          },
+          showHistory,
+        ),
+      );
+    }
+    header.append(title, tabs, close);
     const controls = element("div");
     controls.className = "brief-controls";
     const team = group("Lag");
@@ -137,7 +213,9 @@ export class MatchBrief {
               ? "Lag A"
               : "Lag B",
           () => {
+            this.view = "reports";
             this.team = n;
+            this.explicitTeam = true;
             this.render();
           },
           this.team === n,
@@ -197,7 +275,72 @@ export class MatchBrief {
         this.actions.settings();
       }),
     );
-    d.replaceChildren(header, controls, table, footer);
+    if (showHistory) {
+      note.textContent = s.mapId
+        ? "Välj Rundstart för att se demorapporter."
+        : "Kartvalet uppdateras när lagen väljer.";
+      const form = matchForm(s, this.history, this.refreshView);
+      for (const row of Array.from(
+        form.querySelectorAll<HTMLDetailsElement>(".map-form details"),
+      ))
+        row.open = expanded.includes(row.dataset.map);
+      for (const row of Array.from(
+        form.querySelectorAll<HTMLDetailsElement>(".pairs details"),
+      ))
+        row.open = openGroups.includes(row.dataset.group);
+      d.replaceChildren(header, form, footer);
+    } else if (noReports) {
+      const empty = element("section");
+      empty.className = "report-empty";
+      const connect = visible.some(
+        (e) => e.report?.status === "connection_required",
+      );
+      empty.append(
+        element(
+          "strong",
+          connect
+            ? "Anslut för att läsa demorapporter"
+            : "Inga rapporter för den här sidan",
+        ),
+        element(
+          "p",
+          connect
+            ? "Aktivera en inbjudan eller starta Scout lokalt. Matchhistorik fungerar utan kod."
+            : "Kontrollera lagfiltret, välj en annan sida eller öppna matchhistoriken.",
+        ),
+      );
+      if (connect) empty.append(control("Anslut Scout", this.actions.connect));
+      note.textContent = "Rapporterna bygger på inspelade rundor.";
+      d.replaceChildren(header, controls, empty, footer);
+    } else {
+      const read =
+        s.tags && this.team
+          ? quickRead(
+              visible,
+              s.map,
+              s.side,
+              this.seconds,
+              teamName(this.team, s.own),
+            )
+          : undefined;
+      const recent = visible.filter(
+        (e) => e.report?.status === "ready" && e.report.freshness === "recent",
+      ).length;
+      note.textContent =
+        recent +
+        " av " +
+        visible.length +
+        " har färskt underlag på " +
+        s.side.toUpperCase() +
+        ". Första duellen räknar båda spelarna.";
+      d.replaceChildren(
+        header,
+        controls,
+        ...(read ? [read] : []),
+        table,
+        footer,
+      );
+    }
     if (focus)
       Array.from(d.querySelectorAll("button"))
         .find((b) => (b.getAttribute("aria-label") || b.textContent) === focus)
@@ -216,6 +359,8 @@ export class MatchBrief {
     button.append(name);
     const metrics = r?.metrics ?? [];
     const status = r ? quality(r) : "";
+    if (r?.status !== "ready" || r.freshness !== "recent" || r.notice)
+      button.classList.add("limited");
     if (!metrics.length || !state.tags) {
       const empty = element(
         "span",

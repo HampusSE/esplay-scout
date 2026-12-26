@@ -1,4 +1,4 @@
-export {};
+import { popupNotes } from "./notes";
 const byId = (id: string) => document.getElementById(id)!;
 const state = byId("state"),
   info = byId("status");
@@ -10,6 +10,7 @@ byId("open").onclick = () =>
 byId("import").onclick = () =>
   void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
 
+const setNotes = popupNotes(byId("notes"));
 async function ready() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (
@@ -31,6 +32,8 @@ async function ready() {
     if (!match?.match) throw Error();
     if (!match.enabled) {
       state.textContent = "Pausad";
+      delete state.dataset.active;
+      setNotes();
       info.textContent = "Aktivera Scout i inställningarna på Esplay.";
       byId("lobby").hidden = true;
       return;
@@ -41,15 +44,27 @@ async function ready() {
     byId("map").textContent = match.map || "Matchöversikt";
     side.value = previous = match.side === "t" ? "t" : "ct";
     overview.disabled = !match.players;
+    setNotes(match.roster, match.own);
+    byId("controls").hidden =
+      !!match.waiting || (!match.reports && match.needsConnection);
+    overview.textContent = match.waiting
+      ? "Öppna kartval"
+      : !match.reports && match.needsConnection
+        ? "Visa matchhistorik"
+        : "Visa matchöversikt";
     if (match.limited)
       info.textContent =
         "Esplay svarar inte just nu. Scout försöker igen senare.";
     else if (!match.players) info.textContent = "Väntar på laguppställningen.";
+    else if (match.waiting)
+      info.textContent =
+        "Jämför lagens resultat och se vilka som spelat ihop innan kartan är vald.";
     else if (match.loading)
       info.textContent =
         "Hämtar rapporter för " + side.value.toUpperCase() + "…";
-    else if (match.needsConnection)
-      info.textContent = "Anslut Scout eller starta den lokala analystjänsten.";
+    else if (match.needsConnection && !match.reports)
+      info.textContent =
+        "Matchhistorik fungerar utan kod. Anslut Scout för att läsa demorapporter.";
     else if (match.offline && !match.reports)
       info.textContent = "Scoutingdatabasen är offline.";
     else
@@ -102,6 +117,7 @@ function disconnected() {
   state.textContent = "Ej ansluten";
   delete state.dataset.active;
   byId("lobby").hidden = true;
+  setNotes();
   info.textContent = "Ladda om matchfliken för att aktivera Scout.";
 }
 void ready().catch(disconnected);

@@ -1,3 +1,4 @@
+import { mapId, vetoMaps } from "./history";
 import { MatchBrief, type Entry } from "./brief";
 import { evidence, quality, type Scout } from "./evidence";
 import { roster, overtime, type Slot } from "./roster";
@@ -34,6 +35,7 @@ const brief = new MatchBrief({
     if (report) detail(report, currentMap, user.username);
   },
   settings: openSettings,
+  connect: () => void send({ type: "onboarding" }).catch(() => {}),
 });
 let currentMap: string | undefined;
 let activeRoster = "";
@@ -64,6 +66,7 @@ const lobbyIdentities = new LobbyIdentities(identities, () => {
 const cache = new Map<string, { at: number; data: Scout }>();
 
 const inflight = new Map<string, Promise<Scout>>();
+let disconnectedUntil = 0;
 
 let controller: AbortController | undefined,
   observer: MutationObserver | undefined,
@@ -161,6 +164,7 @@ async function getScout(id: string, map: string | undefined) {
   )
     return old.data;
   if (inflight.has(key)) return inflight.get(key)!;
+  if (Date.now() < disconnectedUntil) throw Error("Anslut Scout");
   const request: Promise<Scout> = send<Scout>({
     type: "scout",
     player_id: id,
@@ -176,6 +180,7 @@ async function getScout(id: string, map: string | undefined) {
         throw Error("Ogiltigt svar");
       if (inflight.get(key) !== request) return data;
       if (cache.size >= 200) cache.delete(cache.keys().next().value!);
+      disconnectedUntil = 0;
       cache.set(key, { at: Date.now(), data });
       setStatus(true);
       if (data.updated_at) {
@@ -254,17 +259,32 @@ function changeSide(value: string, force = false) {
   }
 }
 function invalidateReports() {
+  disconnectedUntil = 0;
   cache.clear();
   inflight.clear();
   void send({ type: "clearScoutCache" }).catch(() => {});
 }
 function showBrief(meta: Meta, entries: Entry[]) {
   const own = ownTeamFor(meta);
+  const allowed = entries.filter(({ user }) =>
+    own === undefined
+      ? settings.teammates || settings.opponents
+      : own === user.team
+        ? settings.teammates
+        : settings.opponents,
+  );
   brief.update({
-    entries: entries.filter(({ user, report }) => {
-      if (own && !(user.team === own ? settings.teammates : settings.opponents))
-        return false;
-      if (!settings.teammates && !settings.opponents) return false;
+    match: matchId() || "",
+    mapId: meta.map_id,
+    size: meta.size,
+    self: sessionIdentity.id ? Number(sessionIdentity.id) : undefined,
+    pool: meta.pool || [],
+    users: allowed.map(({ user }) => ({
+      id: user.id,
+      team: user.team,
+      username: user.username,
+    })),
+    entries: allowed.filter(({ report }) => {
       return (
         settings.insufficient ||
         !report ||
@@ -345,13 +365,15 @@ function place(
   result: Scout,
   map: string | undefined,
   username: string,
+  multiple: boolean,
 ) {
   let host = container.querySelector<HTMLElement>(
     ":scope > .esplay-scout-inline",
   );
   if (
-    !settings.insufficient &&
-    !["ready", "single_match"].includes(result.status)
+    (multiple && result.status === "connection_required") ||
+    (!settings.insufficient &&
+      !["ready", "single_match"].includes(result.status))
   ) {
     host?.remove();
     return;
@@ -564,7 +586,12 @@ function mount() {
   button.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
   button.onclick = () => {
-    if (root && overtime() && brief.open(root)) return;
+    if (
+      root &&
+      (overtime() || brief.summary.needsConnection) &&
+      brief.open(root)
+    )
+      return;
     openSettings();
   };
   root.append(style, button);
@@ -659,7 +686,9 @@ async function refresh(force = false) {
           const data = await response.json();
           if (epoch !== generation || location.pathname !== path) return;
           metadata = {
-            map_id: data.map_id,
+            map_id: mapId(data.map_id),
+            size: mapId(data.size),
+            pool: vetoMaps(data.map_pool, data.map_bans, maps),
             users: Array.isArray(data.users) ? data.users : [],
           };
           lastMetadata = Date.now();
@@ -669,6 +698,15 @@ async function refresh(force = false) {
       }
 
       const meta = metadata!;
+      const identity = sessionIdentity.refresh();
+      // Give a fast account lookup a chance to label the teams before the first paint.
+      if (!brief.available && !ownTeamFor(meta)) {
+        await Promise.race([
+          identity,
+          new Promise((resolve) => setTimeout(resolve, 180)),
+        ]);
+        if (epoch !== generation || location.pathname !== path) return;
+      }
       const selected = selectedMap(meta);
       const own = ownTeamFor(meta);
       const players = roster(meta.users).filter(({ user }) =>
@@ -706,9 +744,12 @@ async function refresh(force = false) {
       if (changed || !brief.available) showBrief(meta, entries);
       teamDemos.update(meta, selected, maps[selected || ""]?.name || "", match);
       const current = () => epoch === generation && location.pathname === path;
-      void sessionIdentity.refresh().then(() => {
+      void identity.then(() => {
         if (!current()) return;
-        if (ownTeamFor(meta) !== own) schedule();
+        if (ownTeamFor(meta) !== own) {
+          showBrief(meta, entries);
+          schedule();
+        }
         if (selected && ownTeamFor(meta)) void updatePipeline(meta, selected);
       });
       const waitForMap = !selected && (!!meta.map_id || settings.mapOnly);
@@ -747,6 +788,8 @@ async function refresh(force = false) {
                 [id, selected, settings.side].join("|"),
               )?.data;
               const login = (error as Error).message.includes("Anslut Scout");
+              if (login && Date.now() >= disconnectedUntil)
+                disconnectedUntil = Date.now() + 15000;
               report = previous
                 ? { ...previous, notice: "Uppdatering misslyckades" }
                 : login
@@ -771,10 +814,16 @@ async function refresh(force = false) {
               user.username.toLowerCase() &&
             !slot.anchor.closest(".hs-anchor")
           )
-            place(slot, report, selected, user.username);
+            place(slot, report, selected, user.username, players.length > 1);
         }),
       );
-      if (current()) showBrief(meta, entries);
+      if (current()) {
+        teamDemos.setDisconnected(
+          entries.length > 0 &&
+            entries.every((e) => e.report?.status === "connection_required"),
+        );
+        showBrief(meta, entries);
+      }
     } catch {
       if (epoch === generation) {
         clearRows();
@@ -961,6 +1010,7 @@ chrome.storage?.onChanged.addListener((changes, area) => {
   ) {
     if (changes.esplayScoutSettings)
       settings = normalize(changes.esplayScoutSettings.newValue);
+    disconnectedUntil = 0;
     cache.clear();
     inflight.clear();
     brief.clear();

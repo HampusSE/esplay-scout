@@ -74,6 +74,12 @@ export class TeamDemos {
   private currentMatch = "";
   private task?: AbortController;
   private status = new Map<number, string>();
+  private disconnected = false;
+  setDisconnected(value: boolean) {
+    if (value === this.disconnected) return;
+    this.disconnected = value;
+    this.render();
+  }
   private controls = new Map<
     number,
     { host: HTMLElement; button: HTMLButtonElement; note: HTMLElement }
@@ -99,6 +105,7 @@ export class TeamDemos {
       this.task?.abort();
       this.task = undefined;
       this.status.clear();
+      this.disconnected = false;
       this.context = context;
     }
     this.meta = meta;
@@ -129,7 +136,7 @@ export class TeamDemos {
       const style = element("style");
       style.textContent =
         tokens +
-        `:host{font:12px/1.4 "Segoe UI",sans-serif;color:var(--muted)}button{font:inherit;background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:7px;padding:5px 9px;cursor:pointer}button:disabled{opacity:.6;cursor:default}small{font:11px/1.4 "Segoe UI",sans-serif;display:block;max-width:280px;margin-top:3px;color:var(--muted)}`;
+        `:host{font:12px/1.4 "Segoe UI",sans-serif;color:var(--muted)}button{font:inherit;background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:7px;padding:5px 9px;cursor:pointer}button[hidden],small[hidden]{display:none}button:hover:not(:disabled){background:#ffffff12}button:disabled{opacity:.6;cursor:default}small{font:11px/1.4 "Segoe UI",sans-serif;display:block;max-width:280px;margin-top:3px;color:var(--muted)}`;
       const button = element("button");
       button.type = "button";
       const note = element("small");
@@ -152,9 +159,12 @@ export class TeamDemos {
   private render() {
     for (const [team, ui] of this.controls) {
       const label = team === 1 ? "A" : "B";
-      const buttonLabel = `Hämta demos från Lag ${label}`;
-      if (ui.button.textContent !== buttonLabel)
-        ui.button.textContent = buttonLabel;
+      if (ui.button.textContent !== "Hämta demos") {
+        ui.button.textContent = "Hämta demos";
+        ui.button.setAttribute("aria-label", "Hämta demos från Lag " + label);
+      }
+      ui.button.hidden = this.disconnected && !this.task;
+      ui.note.hidden = ui.button.hidden;
       ui.button.disabled =
         !this.map ||
         !!this.task ||

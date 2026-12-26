@@ -62,6 +62,7 @@ function report(url) {
     numerator,
     denominator: i === 4 ? 8 : 30,
     sufficient: i !== 4,
+    date_range: [new Date().toISOString(), new Date().toISOString()],
     matches: i === 4 ? 1 : 5,
   });
   const metrics = [
@@ -135,6 +136,19 @@ async function run(paths, round) {
         return route.fulfill({ json: { map_id: 5, users } });
       if (url.pathname === "/api/user/me")
         return route.fulfill({ json: { id: 41 } });
+      if (url.pathname === "/api/profile/matches/list") {
+        const id = Number(url.searchParams.get("id"));
+        return route.fulfill({
+          json: [0, 1, 2].map((n) => ({
+            id: "past-" + (id < 46 ? "A" : "B") + n,
+            map_id: 5,
+            size: 10,
+            team: id < 46 ? 1 : 2,
+            score_1: 13,
+            score_2: 9,
+          })),
+        });
+      }
       if (url.pathname === "/api/profile/get") {
         const u = users.find(
           (p) =>
@@ -166,6 +180,13 @@ async function run(paths, round) {
       path: "test-results/brief-" + round + ".png",
       animations: "disabled",
     });
+    await expect(brief.locator(".quick-read")).toContainText("Window");
+    await brief.getByText("Matchhistorik", { exact: true }).click();
+    await brief.getByText("Hämta matchhistorik").click();
+    await expect(brief.locator(".record").first()).toContainText("3/3 vunna");
+    await expect(brief.locator(".record").last()).toContainText("0/3 vunna");
+    await expect(brief.locator(".pairs")).toContainText("3 matcher ihop");
+    await brief.getByText("Rundstart", { exact: true }).click();
     await brief.getByText("10 s", { exact: true }).click();
     await expect(brief).toContainText("Mid");
     await brief.getByText("T", { exact: true }).click();
@@ -199,6 +220,37 @@ async function run(paths, round) {
           w,
         ]),
     );
+    const scoutWorker = workers.find(([n]) => n.includes("Scout"))[1];
+    const dash = await ctx.newPage();
+    await dash.goto(new URL("/dashboard.html", scoutWorker.url()).href);
+    await dash.evaluate(() =>
+      localStorage.setItem(
+        "scout.player.46",
+        JSON.stringify({
+          id: 46,
+          name: "Vinter",
+          text: "Private test only",
+          at: Date.now(),
+        }),
+      ),
+    );
+    await dash.locator("#notebook summary").click();
+    await expect(dash.locator("#notebook")).toContainText("Private test only");
+    await dash.close();
+    await page.bringToFront();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("scout.player.46")),
+      null,
+    );
+    const summary = await scoutWorker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      return chrome.tabs.sendMessage(tab.id, { type: "matchSummary" });
+    });
+    assert.equal(summary.roster.length, 10);
+    assert(!JSON.stringify(summary).includes("Private test only"));
     const other = workers.find(([n]) => n.includes("Overtime"))[1];
     await other.evaluate(() =>
       chrome.storage.local.set({ enabled: false, form: false, maps: false }),

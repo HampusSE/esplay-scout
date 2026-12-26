@@ -1,7 +1,9 @@
+import { notebook } from "./notes";
 import { evidence, type Scout } from "./evidence";
 import { importConnection } from "./connection";
 import { element } from "./dom";
 const byId = (id: string) => document.getElementById(id)!;
+notebook(byId("notebook"));
 const player = byId("player") as HTMLInputElement,
   map = byId("map") as HTMLSelectElement,
   side = byId("side") as HTMLSelectElement;
@@ -103,7 +105,7 @@ async function load() {
     byId("connect").hidden = state.cloud;
     if (!state.cloud && !state.local) {
       status(
-        "Anslut Scout för att läsa scouting. Ingen lokal tjänst eller personlig molnanslutning hittades.",
+        "Anteckningar och matchhistorik fungerar redan. Anslut Scout för att läsa demorapporter.",
       );
       return;
     }

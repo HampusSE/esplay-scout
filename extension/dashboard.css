@@ -115,3 +115,80 @@ a {
 #profile h2 {
   overflow-wrap: anywhere;
 }
+
+.note-editor {
+  display: grid;
+  gap: 8px;
+  margin: 9px 0 0;
+}
+.note-editor textarea {
+  font:
+    13px/1.5 "Segoe UI",
+    sans-serif;
+  resize: vertical;
+  min-height: 74px;
+  padding: 10px 12px;
+  width: 100%;
+  border: 1px solid #393b40;
+  border-radius: 10px;
+  background: #111214;
+  color: var(--text);
+}
+.note-editor > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.note-editor small {
+  font-size: 11px;
+  color: #acaeb6;
+  margin-right: auto;
+}
+.note-editor small:empty {
+  display: none;
+}
+.note-editor .button {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+#notebook {
+  margin: 20px auto;
+}
+#notebook summary {
+  font-weight: 600;
+  font-size: 17px;
+  cursor: pointer;
+}
+#notebook > p {
+  font-size: 13px;
+  color: #b1b2b9;
+}
+.notes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.notes-list article {
+  padding: 16px;
+  border: 1px solid #ffffff14;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.notes-list article > p {
+  white-space: pre-wrap;
+}
+.notes-list article > small {
+  color: var(--muted);
+  margin-left: 10px;
+}
+.notes-list article > .button {
+  font-size: 12px;
+  padding: 7px 12px;
+  min-height: 34px;
+}
+.notes-list article:has(.note-editor) {
+  grid-column: 1/-1;
+}

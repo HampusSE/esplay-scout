@@ -7,7 +7,7 @@ header {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 18px 20px;
+  padding: 13px 18px;
   font-size: 16px;
   letter-spacing: -0.3px;
   border-bottom: 1px solid #ffffff0f;
@@ -28,7 +28,7 @@ header span {
   color: var(--positive);
 }
 main {
-  padding: 20px;
+  padding: 14px 18px;
 }
 h1 {
   font-size: 23px;
@@ -37,7 +37,7 @@ h1 {
   letter-spacing: -0.6px;
 }
 #status {
-  margin: 0 0 18px;
+  margin: 0 0 10px;
   font-size: 13px;
   line-height: 1.55;
   color: #b9bbc4;
@@ -46,7 +46,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 5px;
 }
 .controls label {
   flex: 1;
@@ -61,11 +61,88 @@ h1 {
 .button {
   border-radius: 10px;
 }
-main > .button,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+footer .button {
+  flex: 1 1 auto;
+  font-size: 12px;
+  padding: 8px;
+}
 #overview {
   width: 100%;
   margin-top: 7px;
 }
 .button-ghost {
   color: #b8bac2;
+}
+
+.note-editor {
+  display: grid;
+  gap: 8px;
+  margin: 9px 0 0;
+}
+.note-editor textarea {
+  font:
+    13px/1.5 "Segoe UI",
+    sans-serif;
+  resize: vertical;
+  min-height: 74px;
+  padding: 10px 12px;
+  width: 100%;
+  border: 1px solid #393b40;
+  border-radius: 10px;
+  background: #111214;
+  color: var(--text);
+}
+.note-editor > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.note-editor small {
+  font-size: 11px;
+  color: #acaeb6;
+  margin-right: auto;
+}
+.note-editor small:empty {
+  display: none;
+}
+.note-editor .button {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+#controls[hidden] {
+  display: none;
+}
+#notes {
+  background: #ffffff06;
+  border: 1px solid #ffffff0f;
+  border-radius: 11px;
+  margin: 11px 0 4px;
+  padding: 12px 14px;
+}
+#notes summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ddc8a9;
+}
+#notes select {
+  font-size: 13px;
+  width: 100%;
+  margin-top: 12px;
+  min-height: 34px;
+  padding: 6px;
+}
+#notes details > small {
+  display: block;
+  margin-top: 8px;
+  color: #acaeb6;
+  font-size: 11px;
 }

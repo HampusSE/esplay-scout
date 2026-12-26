@@ -1,6 +1,12 @@
+import type { MapChoice } from "./history";
 import { steamIdentity, type Settings } from "./settings";
 export type User = { id: number; username: string; team?: number };
-export type Meta = { map_id?: number; users: User[] };
+export type Meta = {
+  size?: number;
+  map_id?: number;
+  pool?: MapChoice[];
+  users: User[];
+};
 
 export function steam64(account: unknown): string {
   if (

@@ -1,6 +1,6 @@
 """Mätdefinitioner finns i docs/METRIKER.md. Inga taktiska etiketter gissas."""
 import math, os
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from .maps import landmark
 
@@ -8,8 +8,13 @@ def observations(match):
     if match.source=='demo' and match.parser_version!='demo-v2': return []
     result=[]
     for r in match.rounds:
+        alive = defaultdict(list)
+        for point in r.positions:
+            if point.alive:
+                alive[point.player_id].append(point)
         for player in match.players:
-            points=[p for p in r.positions if p.player_id==player.id and p.alive]
+            points = alive[player.id]
+            sampled = {}
             for seconds in (0,10,20,30):
                 target=r.freeze_end+seconds*1000
                 eligible=[p for p in points if abs(p.t-target)<=1000]
@@ -18,8 +23,10 @@ def observations(match):
                 # Source last_place_name can lag behind movement. Only coordinates determine this metric.
                 location=landmark(match.map,p.x,p.y,p.z,match.coordinate_space)
                 label=location['label'] if location else None
-                result.append({'player_id':player.id,'round':r.number,'side':p.side,'metric':f'position_{seconds}s','value':label,'x':p.x,'y':p.y,'z':p.z,'coordinate_space':match.coordinate_space,'location':location,'t':p.t,'date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
-            sampled={o['metric']:o for o in result if o['player_id']==player.id and o['round']==r.number and o['metric'] in ('position_10s','position_20s','position_30s')}
+                observation={'player_id':player.id,'round':r.number,'side':p.side,'metric':f'position_{seconds}s','value':label,'x':p.x,'y':p.y,'z':p.z,'coordinate_space':match.coordinate_space,'location':location,'t':p.t,'date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'}
+                result.append(observation)
+                if seconds:
+                    sampled[observation['metric']] = observation
             if len(sampled)==3 and all(o.get('location') and not o['location']['approximate'] for o in sampled.values()):
                 sequence=[sampled[f'position_{t}s']['value'] for t in (10,20,30)]
                 exemplar=sampled['position_10s'];result.append({**{k:exemplar[k] for k in ('player_id','round','side','date','source_id','source','partial')},'metric':'areas_10_30s','value':' → '.join(sequence)})
@@ -30,13 +37,16 @@ def observations(match):
         def opposing(e):
             attacker=starters.get(e.player_id);victim=starters.get(e.target_id)
             return attacker and victim and {attacker.side,victim.side}=={'ct','t'} and e.player_id!=e.target_id
+        # A negative needs the full event stream through the end of the window.
+        end = r.freeze_end + 20000
+        seen_end = (match.source == 'demo' and match.parser_version == 'demo-v2'
+                    and r.end >= end and any(abs(p.t - end) <= 1000 for p in r.positions))
+        dealers = {e.player_id for e in r.events if e.type == 'damage' and e.damage
+                   and e.damage > 0 and r.freeze_end <= e.t <= end and opposing(e)}
         for player in match.players:
             start=starters.get(player.id)
             if start is None:continue
-            dealt=any(e.type=='damage' and e.player_id==player.id and e.damage and e.damage>0 and r.freeze_end<=e.t<=r.freeze_end+20000 and opposing(e) for e in r.events)
-            # A negative result requires the full demo event stream and observations
-            # through the end of the window, including possible posthumous utility.
-            seen_end=match.source=='demo' and match.parser_version=='demo-v2' and r.end>=r.freeze_end+20000 and any(abs(p.t-r.freeze_end-20000)<=1000 for p in r.positions)
+            dealt = player.id in dealers
             if dealt or seen_end:
                 result.append({'player_id':player.id,'round':r.number,'side':start.side,'metric':'damage_0_20s','value':'Gör skada' if dealt else 'Ingen observerad skada','date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
         kills=sorted([e for e in r.events if e.type=='kill' and e.t>=r.freeze_end and opposing(e)],key=lambda e:e.t)
@@ -48,6 +58,19 @@ def observations(match):
                 side=start.side
                 result.append({'player_id':player.id,'round':r.number,'side':side,'metric':'opening_duel','value':'Deltar' if player.id in (first.player_id,first.target_id) else 'Deltar inte','date':match.played_at.isoformat() if match.played_at else None,'source_id':match.source_id,'source':match.source,'partial':match.completeness=='partial'})
     return result
+
+def area_summary(counts):
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    top = ranked[0][1] if ranked else 0
+    ties = sum(n == top for _, n in ranked)
+    label = ranked[0][0] if ranked else None
+    if ties > 1:
+        label = f"Lika vanligt i {ties} områden"
+    return {
+        "value": label, "numerator": top, "located": sum(counts.values()), "ties": ties,
+        "distribution": [{"label": name, "rounds": n} for name, n in ranked[:3]],
+    }
+
 
 def aggregate(rows, min_rounds=None, min_matches=None):
     min_rounds=int(os.getenv('SCOUT_MIN_ROUNDS','10')) if min_rounds is None else min_rounds
@@ -62,6 +85,7 @@ def aggregate(rows, min_rounds=None, min_matches=None):
         def public_name(value):
             return value if isinstance(value,str) and not any(bad in value.lower() for bad in ('världscell','radarcell','okänt område')) else None
         counts=Counter(public_name(r.get('value')) for r in evidence if public_name(r.get('value')))
+        area = area_summary(counts) if metric.startswith('position_') else {}
         value,numerator=counts.most_common(1)[0] if counts else (None,0)
         if metric=='opening_duel': value='Deltar i första duellen';numerator=sum(r['value']=='Deltar' for r in evidence)
         if metric=='damage_0_20s':value='Gör skada under första 20 sekunderna';numerator=sum(r['value']=='Gör skada' for r in evidence)
@@ -75,6 +99,10 @@ def aggregate(rows, min_rounds=None, min_matches=None):
         dates=sorted(r['date'] for r in evidence if r['date'])
         sufficient=len(evidence)>=min_rounds and matches>=min_matches and value is not None
         metrics.append({'metric':metric,'value':value,'numerator':numerator,'denominator':len(evidence),'matches':matches,'date_range':[dates[0],dates[-1]] if dates else None,'confidence':'begränsat underlag' if not sufficient else 'måttligt underlag','sufficient':sufficient,'weighted_fraction':sum(w for r,w in zip(evidence,weights) if r['value']==('Deltar' if metric=='opening_duel' else 'Gör skada' if metric=='damage_0_20s' else value))/sum(weights) if dated else None,'limitations':(['Endast delar av matcher'] if any(r['partial'] for r in evidence) else [])+([] if dated else ['Matchdatum saknas; ingen aktualitetsviktning'])+['Endast rundor med levande spelare och prov inom ±1 sekund ingår.'],'evidence':evidence})
+        if area:
+            metrics[-1].update(area)
+            if area["ties"] != 1:
+                metrics[-1]["weighted_fraction"] = None
     summaries=[]
     for m in metrics:
         if not m['sufficient']: continue
@@ -103,6 +131,8 @@ def latest_match_report(rows):
         if not counts:continue
         value,numerator=(binary,counts[binary]) if binary else counts.most_common(1)[0]
         metrics.append({'metric':metric,'value':value,'numerator':numerator,'denominator':len(evidence),'matches':1,'sufficient':False,'confidence':'En match · observation, inte spelmönster'})
+        if metric.startswith('position_'):
+            metrics[-1].update(area_summary(counts))
     if not metrics:return None
     tags=[]
     position=next((m for m in metrics if m['metric'].startswith('position_')),None)

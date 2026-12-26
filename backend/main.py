@@ -20,7 +20,7 @@ from .parsers import parse_demo, DEMO_PARSER_VERSION
 from .maps import MAPS, resolve_map_key, public_maps, LOCAL_PACK_DIR
 
 def create_app(db_url=None):
-    app=FastAPI(title='Scout för Esplay',version='0.6.0')
+    app=FastAPI(title='Scout för Esplay',version='0.8.0')
     sessions=database(db_url)
     app.state.sessions=sessions
     app.add_middleware(CORSMiddleware,allow_origins=['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8000'],allow_methods=['GET','POST','DELETE'],allow_headers=['Content-Type'])
@@ -399,9 +399,14 @@ def create_app(db_url=None):
             if row.get('provider_id'):aliases.setdefault(row['source_id'],row['provider_id'])
         unique={}
         for row in [r for r in remote if r['side']==side]+values:
-            canonical=row.get('provider_id') or aliases.get(row['source_id']) or row['source_id']
-            normalized={**row,'source_id':canonical,'source':'demo'}
-            unique[(canonical,row['round'],row['metric'])]=normalized
+            # Samma demo kan finnas både lokalt och i den delade databasen.
+            canonical = row['source_id']
+            if row['source'] == 'demo':
+                canonical = row.get('provider_id') or aliases.get(canonical) or canonical
+            normalized = {**row, 'source_id': canonical}
+            if canonical != row['source_id'] and not row.get('shared'):
+                normalized['local_source_id'] = row['source_id']
+            unique[(row['source'], canonical, row['round'], row['metric'])] = normalized
         return {'player':{'id':player_id,'name':p.name if p else player_id},'map':map,'side':side,**aggregate(list(unique.values()))}
 
     if (LOCAL_PACK_DIR/'assets').exists():app.mount('/local-map-assets',StaticFiles(directory=LOCAL_PACK_DIR/'assets'),name='local-map-assets')

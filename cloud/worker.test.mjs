@@ -1012,3 +1012,18 @@ test("ansluten arbetare håller heartbeat medan central analys är avstängd uta
   );
   db.close();
 });
+
+test("lika vanliga områden behåller samma nämnare och ordning som lokalt", () => {
+  for (const labels of [["Window", "Connector"], ["Connector", "Window"]]) {
+    const rows = [...labels,...labels,null,"Radarcell 30"].map(value=>({
+      player_id:"1", metric:"position_20s", side:"ct", value
+    }));
+    const match = {created_at:"2026-02-01 10:00:00",metrics:JSON.stringify(metricCounts(rows,"1"))};
+    const result = compactProfile([match], "ct");
+    const m=result.metrics[0];
+    assert.equal(m.value,"Lika vanligt i 2 områden");
+    assert.deepEqual(m.distribution,[{label:"Connector",rounds:2},{label:"Window",rounds:2}]);
+    assert.deepEqual([m.numerator,m.located,m.denominator],[2,4,6]);
+    assert.equal(m.sufficient,false);
+  }
+});

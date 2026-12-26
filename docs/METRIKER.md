@@ -28,3 +28,12 @@ Råa normaliserade rundor, positioner och händelser sparas. Deriverade observat
 ## Deltagande i första duellen
 
 Rundans första kill efter frysslut mellan verifierat motsatta CT/T-sidor väljs. Självmord och friendly fire räknas inte. Spelaren deltar om denne är skytt eller offer. Endast rundor med registrerad kill och ett levande positionsprov nära frysslut ingår. Det är ett observerat deltagande, inte ett mått på aggression, initiativ eller kontroll. Sammanfattningen kräver samma miniminivåer som andra mått.
+
+
+## Fördelning per tidpunkt
+
+Rapporten visar högst tre namngivna områden per tidpunkt. Antalet namngivna positioner räknas före den begränsningen. Även en uppmätt position utan känt områdesnamn ingår i nämnaren. Om två områden har samma högsta antal anges delad förstaplats. Andelen gäller då vart och ett av områdena. Importordningen avgör aldrig vilket område som visas som vanligast.
+
+Positioner efter 10, 20 och 30 sekunder räknas separat. De kan komma från olika rundor. En följd av områden beräknas endast när alla tre observationerna finns i samma runda och inget område är ungefärligt.
+
+I den lokala spelarvyn kan en tidsstämplad position öppnas i matchutforskaren. Scout matchar källa, match, runda och spelare och använder den faktiska provtiden. Delade rapporter utan lokalt matchunderlag har inga uppspelningslänkar.

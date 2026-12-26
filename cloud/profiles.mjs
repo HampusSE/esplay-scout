@@ -45,7 +45,25 @@ export function compactProfile(
     }
   }
   const metrics = [...groups.values()].map((group) => {
-    const best = Object.entries(group.counts).sort((a, b) => b[1] - a[1])[0];
+    const spatial = group.metric.startsWith("position_");
+    const ranked = Object.entries(group.counts)
+      .filter(
+        ([label]) =>
+          !spatial ||
+          (!!label && !/världscell|radarcell|okänt område/i.test(label)),
+      )
+      .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0));
+    const best = ranked[0];
+    const ties = ranked.filter(([, n]) => n === best[1]).length;
+    const areas = spatial
+      ? {
+          located: ranked.reduce((sum, [, n]) => sum + n, 0),
+          ties,
+          distribution: ranked
+            .slice(0, 3)
+            .map(([label, rounds]) => ({ label, rounds })),
+        }
+      : {};
     const binary =
       group.metric === "opening_duel"
         ? "Deltar"
@@ -56,7 +74,9 @@ export function compactProfile(
       ? binary === "Deltar"
         ? "Deltar i första duellen"
         : "Gör skada under första 20 sekunderna"
-      : best?.[0] || null;
+      : spatial && ties > 1
+        ? "Lika vanligt i " + ties + " områden"
+        : best?.[0] || null;
     const numerator = binary ? group.counts[binary] || 0 : best?.[1] || 0;
     group.dates.sort();
     const sufficient =
@@ -65,6 +85,7 @@ export function compactProfile(
       metric: group.metric,
       value,
       numerator,
+      ...areas,
       denominator: group.denominator,
       matches: group.matches,
       sufficient,

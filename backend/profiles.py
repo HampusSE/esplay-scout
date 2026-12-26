@@ -8,7 +8,7 @@ from .analysis import aggregate
 from .parsers import DEMO_PARSER_VERSION
 
 def rules_signature():
-    return {'version':ANALYSIS_REVISION,'presentation':2,'day':datetime.now(timezone.utc).date().isoformat(),'rounds':os.getenv('SCOUT_MIN_ROUNDS','10'),'matches':os.getenv('SCOUT_MIN_MATCHES','3'),'half_life':os.getenv('SCOUT_HALF_LIFE_DAYS','60')}
+    return {'version':ANALYSIS_REVISION,'presentation':3,'day':datetime.now(timezone.utc).date().isoformat(),'rounds':os.getenv('SCOUT_MIN_ROUNDS','10'),'matches':os.getenv('SCOUT_MIN_MATCHES','3'),'half_life':os.getenv('SCOUT_HALF_LIFE_DAYS','60')}
 
 def profile_observations(db,player_id=None,map_name=None,affected=None):
     query=select(ObservationRow,MatchRow.map).join(MatchRow,ObservationRow.match_id==MatchRow.id).where(

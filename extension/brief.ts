@@ -18,6 +18,7 @@ type Actions = {
   detail: (entry: Entry) => void;
   settings: () => void;
   connect: () => void;
+  demos?: (team: number) => void;
 };
 
 function group(label: string) {
@@ -36,6 +37,36 @@ function control(title: string, action: () => void, active?: boolean) {
   return b;
 }
 
+function missingReports(visible: Entry[], side: string, canFetch: boolean) {
+  if (!visible.length)
+    return [
+      "Inga spelare visas",
+      "Kontrollera dina lagfilter i Inställningar.",
+    ];
+  const statuses = new Set(visible.map((e) => e.report?.status));
+  if (statuses.has("unsupported"))
+    return [
+      "Kartan saknar stöd för rundanalys",
+      "Du kan fortfarande jämföra tidigare resultat under Matchhistorik.",
+    ];
+  if (statuses.has("offline"))
+    return [
+      "Rapporterna gick inte att hämta",
+      "Kontrollera anslutningen. Du kan fortfarande öppna Matchhistorik.",
+    ];
+  if (statuses.has("empty_library") || statuses.has("connection_required"))
+    return [
+      "Analysera en demo",
+      canFetch
+        ? "Välj lagets matcher eller öppna en fil i demobiblioteket. Resultaten visas här när analysen är klar."
+        : "Välj Hämta demos vid ett lag i lobbyn eller öppna en fil i demobiblioteket.",
+    ];
+  return [
+    "Inga rapporter för " + side.toUpperCase(),
+    "Prova den andra sidan eller välj ett annat lag.",
+  ];
+}
+
 export class MatchBrief {
   private state?: State;
   private history = new LobbyHistory();
@@ -43,7 +74,7 @@ export class MatchBrief {
   private explicitTeam = false;
   private refreshView = () => {
     this.signature = "";
-    if (this.dialog?.open) this.render();
+    if (this.dialog?.open && this.state) this.render();
   };
   private dialog?: HTMLDialogElement;
   private team?: number;
@@ -139,12 +170,24 @@ export class MatchBrief {
       );
     const showHistory =
       !s.mapId || this.view === "history" || (!this.view && noReports);
+    const canFetch =
+      !!s.mapId &&
+      !!this.team &&
+      !!this.actions.demos &&
+      noReports &&
+      visible.length > 0 &&
+      visible.every((e) =>
+        ["empty_library", "missing", "connection_required"].includes(
+          e.report?.status ?? "",
+        ),
+      );
     const signature = JSON.stringify([
       s.pool,
       s.size,
       s.self,
       s.users.map((u) => [u.id, u.team, u.username]),
       showHistory,
+      canFetch,
       teams,
       s.map,
       s.side,
@@ -173,7 +216,7 @@ export class MatchBrief {
     header.className = "header";
     const title = element("div");
     title.append(
-      element("small", "SCOUT   /   MATCHÖVERSIKT"),
+      element("small", "SCOUT  ·  MATCHÖVERSIKT"),
       element("h2", s.mapId ? s.map : "Kartval"),
     );
     const close = control("×", () => d.close());
@@ -255,22 +298,30 @@ export class MatchBrief {
     for (const text of [
       "Spelare",
       "Efter " + this.seconds + " s",
-      "Första duell",
+      "Första duellen",
       "Skada inom 20 s",
     ])
       labels.append(element("span", text));
     table.append(labels);
+    if (visible.some((e) => !e.report)) table.setAttribute("aria-busy", "true");
     for (const entry of visible) table.append(this.player(entry, s));
     if (!visible.length)
       table.append(element("p", "Inga spelare att visa med dina lagfilter."));
     const footer = element("div");
     footer.className = "brief-footer";
-    const note = element(
-      "p",
-      "Andelar av uppmätta rundor på " +
-        s.side.toUpperCase() +
-        ". Första duellen räknar båda spelarna.",
-    );
+    let download: HTMLButtonElement | undefined;
+    if (canFetch && this.team) {
+      const selectedTeam = this.team;
+      const label = teamName(selectedTeam, s.own);
+      download = element("button", "Hämta demos · " + label);
+      download.type = "button";
+      download.className = "fetch-recordings";
+      download.onclick = (event) => {
+        if (event.isTrusted && d.open && download?.isConnected)
+          this.actions.demos?.(selectedTeam);
+      };
+    }
+    const note = element("p");
     footer.append(
       note,
       control("Inställningar", () => {
@@ -282,6 +333,10 @@ export class MatchBrief {
       note.textContent = s.mapId
         ? "Välj Rundstart för att se demorapporter."
         : "Kartvalet uppdateras när lagen väljer.";
+      if (download) {
+        note.textContent = "En demo behövs för att se rundstarter.";
+        note.after(download);
+      }
       const form = matchForm(s, this.history, this.refreshView);
       for (const row of Array.from(
         form.querySelectorAll<HTMLDetailsElement>(".map-form details"),
@@ -295,26 +350,19 @@ export class MatchBrief {
     } else if (noReports) {
       const empty = element("section");
       empty.className = "report-empty";
+      empty.setAttribute("role", "status");
       const connect = visible.some((e) =>
         ["connection_required", "empty_library"].includes(
           e.report?.status || "",
         ),
       );
-      empty.append(
-        element(
-          "strong",
-          connect ? "Analysera en demo" : "Inga rapporter för den här sidan",
-        ),
-        element(
-          "p",
-          connect
-            ? "Välj Hämta demos vid ett lag eller läs in en fil från datorn. Scout analyserar matchen i webbläsaren."
-            : "Kontrollera lagfiltret, välj en annan sida eller öppna matchhistoriken.",
-        ),
-      );
+      const [heading, hint] = missingReports(visible, s.side, canFetch);
+      empty.append(element("strong", heading), element("p", hint));
+      if (download) empty.append(download);
       if (connect)
         empty.append(control("Öppna demobibliotek", this.actions.connect));
       note.textContent = "Rapporterna bygger på inspelade rundor.";
+      if (connect) phase.remove();
       d.replaceChildren(header, controls, empty, footer);
     } else {
       const read =
@@ -325,18 +373,27 @@ export class MatchBrief {
               s.side,
               this.seconds,
               teamName(this.team, s.own),
+              s.details ? this.actions.detail : undefined,
             )
           : undefined;
       const recent = visible.filter(
         (e) => e.report?.status === "ready" && e.report.freshness === "recent",
       ).length;
-      note.textContent =
-        recent +
-        " av " +
-        visible.length +
-        " har färskt underlag på " +
-        s.side.toUpperCase() +
-        ". Första duellen räknar båda spelarna.";
+      const pending = visible.filter((e) => !e.report).length;
+      note.setAttribute("role", "status");
+      note.textContent = pending
+        ? "Hämtar rapporter för " +
+          pending +
+          " av " +
+          visible.length +
+          " spelare…"
+        : recent +
+          " av " +
+          visible.length +
+          " har färskt underlag på " +
+          s.side.toUpperCase() +
+          ". Första duellen räknar båda spelarna." +
+          (s.details ? " Välj en spelare för detaljer." : "");
       d.replaceChildren(
         header,
         controls,
@@ -346,7 +403,7 @@ export class MatchBrief {
       );
     }
     if (focus)
-      Array.from(d.querySelectorAll("button"))
+      Array.from(d.querySelectorAll<HTMLElement>("button,summary,a"))
         .find((b) => (b.getAttribute("aria-label") || b.textContent) === focus)
         ?.focus({ preventScroll: true });
     d.scrollTop = scroll;
@@ -359,7 +416,8 @@ export class MatchBrief {
       !r || (!state.details && r.status !== "connection_required");
     const name = element("span");
     name.append(element("strong", user.username));
-    if (r?.matches) name.append(element("small", sample(r.matches)));
+    if (r?.matches && r.status !== "single_match")
+      name.append(element("small", sample(r.matches)));
     button.append(name);
     const metrics = r?.metrics ?? [];
     const status = r ? quality(r) : "";
@@ -387,7 +445,7 @@ export class MatchBrief {
           pct = metric && share(metric);
         box.dataset.title = [
           "Efter " + this.seconds + " s",
-          "Första duell",
+          "Första duellen",
           "Skada ≤20 s",
         ][i];
         if (!metric || pct == null || (!i && !metric.value))
@@ -405,7 +463,8 @@ export class MatchBrief {
                   : ""),
             ),
           );
-          if (i) box.style.setProperty("--share", pct + "%");
+          if (i && metric.sufficient)
+            box.style.setProperty("--share", pct + "%");
         }
         button.append(box);
       }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scout för Esplay",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Jämför kartor, se tidigare möten och analysera CS2-demos i webbläsaren. Fristående tillägg för Esplay.",
   "permissions": [
     "activeTab",

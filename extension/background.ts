@@ -1,3 +1,4 @@
+import { matchFromUrl } from "./match-route";
 import { library, localPlayers, browserReport } from "./browser-book";
 import mapRegistry from "../cloud/maps.json";
 import { cloudConnection, cloudRead, clearCloudCache } from "./cloud-client";
@@ -19,7 +20,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (
     message?.type === "teamLibrary" &&
     sender.tab?.id &&
-    /^https:\/\/esplay\.com\/m\/[\w-]+/.test(sender.url || "") &&
+    matchFromUrl(sender.url) === message.match &&
     [1, 2].includes(message.team) &&
     /^[\w-]{1,64}$/.test(message.match)
   ) {

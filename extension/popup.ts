@@ -1,3 +1,4 @@
+import { matchFromUrl } from "./match-route";
 import { popupNotes } from "./notes";
 const byId = (id: string) => document.getElementById(id)!;
 const state = byId("state"),
@@ -10,18 +11,46 @@ byId("open").onclick = () =>
 byId("import").onclick = () =>
   void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
 
+const recover = byId("recover") as HTMLButtonElement;
+const version = chrome.runtime?.getManifest?.().version;
+if (version) byId("build").textContent = "Scout " + version;
+let activeMatch: { id: number; match: string } | undefined;
+function recovery(label: string, action: () => Promise<void>) {
+  recover.textContent = label;
+  recover.hidden = false;
+  recover.onclick = async () => {
+    recover.disabled = true;
+    try {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      if (
+        !activeMatch ||
+        activeMatch.id !== tab?.id ||
+        matchFromUrl(tab.url) !== activeMatch.match
+      ) {
+        info.textContent = "Matchfliken har ändrats. Öppna Scout igen.";
+        return;
+      }
+      await action();
+    } catch {
+      info.textContent =
+        "Öppna matchen och ladda om fliken för att försöka igen.";
+    } finally {
+      recover.disabled = false;
+    }
+  };
+}
 const setNotes = popupNotes(byId("notes"));
 async function ready() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (
-    !tab?.id ||
-    !tab.url ||
-    !/^https:\/\/esplay\.com\/m\/[\w-]+\/?(?:[?#]|$)/.test(tab.url)
-  ) {
+  if (!tab?.id || !matchFromUrl(tab.url)) {
     state.textContent = "Ingen match";
     return;
   }
   const id = tab.id;
+  activeMatch = { id, match: matchFromUrl(tab.url)! };
   let poll = 0;
   let previous = "ct";
   let revision = 0;
@@ -29,12 +58,23 @@ async function ready() {
     const version = revision;
     const match = await chrome.tabs.sendMessage(id, { type: "matchSummary" });
     if (version !== revision) return;
-    if (!match?.match) throw Error();
+    if (match?.match !== activeMatch?.match) throw Error();
+    recover.hidden = true;
     if (!match.enabled) {
       state.textContent = "Pausad";
       delete state.dataset.active;
       setNotes();
-      info.textContent = "Aktivera Scout i inställningarna på Esplay.";
+      info.textContent =
+        "Scout är avstängt. Dina tidigare inställningar finns kvar.";
+      recovery("Aktivera Scout", async () => {
+        const { esplayScoutSettings } = await chrome.storage.local.get(
+          "esplayScoutSettings",
+        );
+        await chrome.storage.local.set({
+          esplayScoutSettings: { ...esplayScoutSettings, enabled: true },
+        });
+        window.close();
+      });
       byId("lobby").hidden = true;
       return;
     }
@@ -118,6 +158,12 @@ function disconnected() {
   delete state.dataset.active;
   byId("lobby").hidden = true;
   setNotes();
-  info.textContent = "Ladda om matchfliken för att aktivera Scout.";
+  info.textContent =
+    "Scout är inte aktivt i den här fliken. Ladda om matchen efter installation eller uppdatering.";
+  if (activeMatch)
+    recovery("Ladda om matchfliken", async () => {
+      await chrome.tabs.reload(activeMatch!.id);
+      window.close();
+    });
 }
 void ready().catch(disconnected);

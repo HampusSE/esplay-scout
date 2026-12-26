@@ -3,6 +3,7 @@ import { element } from "./dom";
 import { share, type Metric } from "./evidence";
 
 type Read = {
+  id: number;
   player: string;
   fact: string;
   count: string;
@@ -40,6 +41,7 @@ function read(entry: Entry, m: Metric, seconds: number): Read | undefined {
     !/okänt område|radarcell|världscell|lika vanligt/i.test(m.value)
   ) {
     return {
+      id: entry.user.id,
       player: name,
       fact: m.value + " efter " + seconds + " s",
       count,
@@ -49,6 +51,7 @@ function read(entry: Entry, m: Metric, seconds: number): Read | undefined {
   }
   if (m.metric === "opening_duel" && ratio >= 0.3)
     return {
+      id: entry.user.id,
       player: name,
       fact: "Deltog i första duellen",
       count,
@@ -57,6 +60,7 @@ function read(entry: Entry, m: Metric, seconds: number): Read | undefined {
     };
   if (m.metric === "damage_0_20s" && ratio >= 0.5)
     return {
+      id: entry.user.id,
       player: name,
       fact: "Gjorde skada inom 20 s",
       count,
@@ -83,11 +87,14 @@ export function reads(entries: Entry[], seconds: number) {
     }
   }
   pool.sort(
-    (a, b) => b.rank - a.rank || a.player.localeCompare(b.player, "sv"),
+    (a, b) =>
+      b.rank - a.rank || a.player.localeCompare(b.player, "sv") || a.id - b.id,
   );
   const first = pool.find((r) => r.kind === "position") ?? pool[0];
   if (!first) return [];
-  const others = pool.filter((r) => r.player !== first.player);
+  const others = pool.filter(
+    (r) => r.id !== first.id && r.player !== first.player,
+  );
   const second = others.find((r) => r.kind !== first.kind) ?? others[0];
   return second ? [first, second] : [first];
 }
@@ -107,6 +114,7 @@ export function quickRead(
   side: string,
   seconds: number,
   team: string,
+  detail?: (entry: Entry) => void,
 ) {
   const picks = reads(entries, seconds);
   if (!picks.length) return;
@@ -117,11 +125,18 @@ export function quickRead(
   content.append(element("small", "INFÖR RUNDAN"));
   const lines = [plain(map) + " · " + team + " · " + side.toUpperCase()];
   for (const pick of picks) {
-    const line = element("p");
+    const entry = entries.find((e) => e.user.id === pick.id);
+    const line = detail && entry ? element("button") : element("p");
+    if (line instanceof HTMLButtonElement && detail && entry) {
+      line.type = "button";
+      line.className = "read-detail";
+      line.title = "Visa rapport för " + pick.player;
+      line.onclick = () => detail(entry);
+    }
     line.append(
       element("strong", pick.player),
-      " · " + pick.fact + " ",
-      element("span", pick.count),
+      element("span", pick.fact),
+      element("small", pick.count),
     );
     content.append(line);
     lines.push(

@@ -44,6 +44,14 @@ function score(record: RecordLine | undefined, size: number) {
     element("strong", record.wins + "/" + record.played),
     document.createTextNode(" vunna"),
   );
+  if (record.played >= 3) {
+    const rate = element(
+      "span",
+      Math.round((100 * record.wins) / record.played) + " %",
+    );
+    rate.className = "win-rate";
+    numbers.append(rate);
+  }
   const bar = element("i");
   bar.style.setProperty("--wins", (100 * record.wins) / record.played + "%");
   if (record.played < 3) box.classList.add("thin");
@@ -86,8 +94,10 @@ function mapRow(
   const head = element("summary");
   const name = element("span");
   name.append(element("strong", choice.name));
-  if (choice.id === room.mapId) name.append(element("small", "Vald karta"));
-  else if (choice.banned) name.append(element("small", "Bortvald"));
+  if (choice.id === room.mapId) {
+    row.className = "selected-map";
+    name.append(element("small", "Vald karta"));
+  } else if (choice.banned) name.append(element("small", "Bortvald"));
   head.append(name);
   for (const team of teams)
     head.append(score(team.maps.get(choice.id), team.size));
@@ -141,38 +151,95 @@ function mapRow(
   return row;
 }
 
-function vetoLines(choices: MapChoice[], teams: TeamHistory[], room: Room) {
-  if (teams.length !== 2 || room.mapId || !room.pool.length) return [];
-  const [ours, theirs] = room.own === 2 ? teams.slice().reverse() : teams;
-  const lines: string[] = [];
-  const record = (r: RecordLine) =>
+type Comparison = {
+  map: MapChoice;
+  left: RecordLine;
+  right: RecordLine;
+  gap: number;
+};
+
+// Keep one eligibility rule for the visible comparison and the text shared with the team.
+function comparisons(pool: MapChoice[], teams: TeamHistory[]) {
+  const rows: Comparison[] = [];
+  for (const map of pool) {
+    const left = teams[0].maps.get(map.id);
+    const right = teams[1].maps.get(map.id);
+    if (
+      !left ||
+      !right ||
+      left.played < 3 ||
+      right.played < 3 ||
+      left.players * 2 < teams[0].size ||
+      right.players * 2 < teams[1].size
+    )
+      continue;
+    const gap =
+      Math.abs(left.wins * right.played - right.wins * left.played) /
+      (left.played * right.played);
+    rows.push({ map, left, right, gap });
+  }
+  return rows;
+}
+
+function record(r: RecordLine) {
+  return (
     r.wins +
     "/" +
     r.played +
     (r.draws
       ? " (" + r.draws + (r.draws === 1 ? " oavgjord)" : " oavgjorda)")
-      : "");
-  for (const map of choices) {
-    const a = ours.maps.get(map.id),
-      b = theirs.maps.get(map.id);
-    // Share only comparable samples. Keep the veto order and leave the decision to the caller.
-    if (
-      !a ||
-      !b ||
-      a.played < 3 ||
-      b.played < 3 ||
-      a.players < Math.ceil(ours.size / 2) ||
-      b.players < Math.ceil(theirs.size / 2)
-    )
-      continue;
-    lines.push(plain(map.name) + " · " + record(a) + " mot " + record(b));
+      : "")
+  );
+}
+
+function vetoFocus(
+  section: HTMLElement,
+  rows: Comparison[],
+  teams: TeamHistory[],
+  own?: number,
+) {
+  // On equal gaps prefer the larger minimum sample, then the original veto order.
+  const top = rows
+    .slice()
+    .sort(
+      (a, b) =>
+        b.gap - a.gap ||
+        Math.min(b.left.played, b.right.played) -
+          Math.min(a.left.played, a.right.played),
+    )[0];
+  if (!top || Math.round(top.gap * 100) === 0) return;
+  const jump = element("button");
+  jump.type = "button";
+  jump.className = "veto-focus";
+  const note = element("span");
+  note.append(
+    element(
+      "small",
+      rows.length > 1 ? "Störst skillnad i vinstandel" : "Jämförbar karta",
+    ),
+    element("strong", top.map.name),
+  );
+  jump.append(note);
+  for (const [i, r] of [top.left, top.right].entries()) {
+    const side = element("span");
+    side.append(
+      element("small", teamName(teams[i].team, own)),
+      element("strong", record(r)),
+    );
+    jump.append(side);
   }
-  if (!lines.length) return [];
-  return [
-    "Vunna matcher per karta · " +
-      (room.own ? "vi mot motståndarna" : "lag A mot lag B"),
-    ...lines,
-  ];
+  jump.append(element("span", "Visa matcher ↓"));
+  jump.title = "Minst tre matcher och minst halva laget på båda sidor.";
+  jump.onclick = () => {
+    const target = section.querySelector<HTMLDetailsElement>(
+      '.map-form details[data-map="' + top.map.id + '"]',
+    );
+    if (!target) return;
+    target.open = true;
+    target.querySelector("summary")?.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  };
+  return jump;
 }
 
 export function matchForm(
@@ -188,14 +255,14 @@ export function matchForm(
   const loaded = history.results.size,
     total = room.users.length;
   const hasPool = room.pool.length > 0;
-  let pool = room.pool.slice();
+  const pool = room.pool.slice();
   if (room.mapId && !pool.some((m) => m.id === room.mapId))
     pool.unshift({
       id: room.mapId,
       name: names.get(room.mapId) || "Karta " + room.mapId,
       banned: false,
     });
-  const teams = [1, 2]
+  const teams = (room.own === 2 ? [2, 1] : [1, 2])
     .filter((team) => room.users.some((u) => u.team === team))
     .map((t) => summarize(room.users, history.results, t));
   if (!hasPool) {
@@ -210,26 +277,34 @@ export function matchForm(
       Number(a.banned) - Number(b.banned),
   );
   const remaining = pool.filter((m) => !m.banned);
+  const canCompare =
+    hasPool && !room.mapId && loaded === total && teams.length === 2;
+  const rows = canCompare ? comparisons(remaining, teams) : [];
   const caption = room.mapId
     ? "Spelarnas senaste matcher"
     : hasPool
       ? remaining.length + " av " + pool.length + " kartor kvar"
       : "Senast spelade kartor";
   info.append(element("strong", caption));
-  info.append(
-    element(
-      "p",
-      loaded
+  const status = element(
+    "p",
+    history.busy
+      ? "Hämtar offentliga resultat från Esplay…"
+      : loaded
         ? "Historik för " +
-            loaded +
-            " av " +
-            total +
-            " spelare · Högst 10 matcher per person"
-        : "Jämför kartor och se vilka som spelat ihop. Scout läser upp till tio offentliga resultat per spelare från Esplay.",
-    ),
+          loaded +
+          " av " +
+          total +
+          " spelare · Högst 10 matcher per person"
+        : "Jämför lagens resultat och se vilka som spelat ihop. Upp till tio matcher per spelare.",
   );
+  status.setAttribute("role", "status");
+  info.append(status);
   lead.append(info);
-  if (total > loaded) {
+  if (total === 0) {
+    status.textContent =
+      "Inga spelare visas. Kontrollera dina lagfilter i Inställningar.";
+  } else if (total > loaded) {
     const load = element(
       "button",
       history.busy
@@ -246,18 +321,25 @@ export function matchForm(
         void history.load(room.match, room.users, render, room.size);
     };
     lead.append(load);
-  } else {
-    const lines = vetoLines(remaining, teams, room);
-    if (lines.length) {
-      const copy = copyButton(lead, lines, "Kopiera kartor");
-      copy.title =
-        "Kopiera kvarvarande kartor med minst tre matcher och minst halva laget på båda sidor.";
-      lead.append(copy);
-    }
+  } else if (rows.length) {
+    const lines = [
+      "Vunna matcher per karta · " +
+        (room.own ? "vi mot motståndarna" : "lag A mot lag B"),
+      ...rows.map(
+        ({ map, left, right }) =>
+          plain(map.name) + " · " + record(left) + " mot " + record(right),
+      ),
+    ];
+    const copy = copyButton(lead, lines, "Kopiera kartor");
+    copy.title =
+      "Kopiera kvarvarande kartor med minst tre matcher och minst halva laget på båda sidor.";
+    lead.append(copy);
   }
   section.append(lead);
+  if (history.busy) section.setAttribute("aria-busy", "true");
   if (history.message) {
     const message = element("p", history.message);
+    message.className = "form-status";
     message.setAttribute("role", "status");
     section.append(message);
   }
@@ -280,11 +362,13 @@ export function matchForm(
     section.append(
       element(
         "p",
-        "Ingen Scout-kod behövs. Resultaten finns bara i den här fliken tills du lämnar matchen.",
+        "Historiken hämtas från Esplay och försvinner när du lämnar matchen.",
       ),
     );
     return section;
   }
+  const focus = vetoFocus(section, rows, teams, room.own);
+  if (focus) section.append(focus);
   const pairs = element("div");
   pairs.className = "pairs";
   const meetings = previousOpponents(room.self, room.users, history.results);
@@ -349,9 +433,14 @@ export function matchForm(
     pairs.append(block);
   }
   if (pairs.childElementCount) section.append(pairs);
-  if (!pool.length) {
+  if (!pool.some((choice) => teams.some((t) => t.maps.has(choice.id)))) {
     section.append(
-      element("p", "Inga spelade matcher med giltigt resultat hittades."),
+      element(
+        "p",
+        hasPool
+          ? "Ingen av kartorna finns bland spelarnas senaste giltiga resultat."
+          : "Inga spelade matcher med giltigt resultat hittades.",
+      ),
     );
     return section;
   }
@@ -374,11 +463,10 @@ export function matchForm(
     table,
     element(
       "p",
-      "Varje match räknas en gång per lag. Inbördes möten inom dagens lag har tagits bort." +
-        (room.size
-          ? " Matcher med annat spelarantal har filtrerats bort."
-          : "") +
-        " Öppna en karta för att se resultaten.",
+      "Varje match räknas en gång per lag. Öppna en karta för att se spelarnas resultat." +
+        (canCompare
+          ? " För jämförelse krävs minst tre matcher och minst halva laget på vardera sidan."
+          : ""),
     ),
   );
   return section;

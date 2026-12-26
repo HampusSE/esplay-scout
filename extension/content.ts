@@ -1,3 +1,4 @@
+import { matchId, routeKey } from "./match-route";
 import { mapId, vetoMaps } from "./history";
 import { MatchBrief, type Entry } from "./brief";
 import { evidence, quality, type Scout } from "./evidence";
@@ -35,6 +36,11 @@ const brief = new MatchBrief({
     if (report) detail(report, currentMap, user.username);
   },
   settings: openSettings,
+  demos: (team) => {
+    const match = matchId();
+    if (match && currentMap && currentPath === routeKey() && settings.enabled)
+      void send({ type: "teamLibrary", team, match }).catch(openSettings);
+  },
   connect: () => void send({ type: "dashboard" }).catch(() => {}),
 });
 let currentMap: string | undefined;
@@ -97,9 +103,6 @@ function visible(e: Element) {
   return e.getClientRects().length > 0;
 }
 
-function matchId() {
-  return location.pathname.match(/^\/m\/([A-Za-z0-9_-]+)\/?$/)?.[1] || null;
-}
 function inspect() {
   return {
     url: location.origin + location.pathname,
@@ -371,7 +374,12 @@ function place(
     ":scope > .esplay-scout-inline",
   );
   if (
-    (multiple && result.status === "connection_required") ||
+    (multiple &&
+      (result.status === "connection_required" ||
+        (result.status === "missing" &&
+          !result.reason &&
+          !result.notice &&
+          teamDemos.hasControls))) ||
     result.status === "empty_library" ||
     (!settings.insufficient &&
       !["ready", "single_match"].includes(result.status))
@@ -589,7 +597,9 @@ function mount() {
   button.onclick = () => {
     if (
       root &&
-      (overtime() || brief.summary.needsConnection) &&
+      (overtime() ||
+        brief.summary.needsConnection ||
+        (!teamDemos.hasControls && brief.summary.players > 1)) &&
       brief.open(root)
     )
       return;
@@ -611,7 +621,7 @@ function selectedMap(meta: Meta) {
   )?.[0];
 }
 async function refresh(force = false) {
-  const key = location.pathname + "|" + JSON.stringify(settings);
+  const key = routeKey() + "|" + JSON.stringify(settings);
   if (refreshRunning && refreshKey === key) {
     refreshAgain = true;
     forceAgain = forceAgain || force;
@@ -622,7 +632,7 @@ async function refresh(force = false) {
   const serial = ++refreshSerial;
   try {
     mount();
-    const path = location.pathname,
+    const path = routeKey(),
       match = matchId();
     sitePath = path;
     if (!match || path.endsWith("/replay")) {
@@ -657,7 +667,7 @@ async function refresh(force = false) {
       }
       if (
         epoch !== generation ||
-        location.pathname !== path ||
+        routeKey() !== path ||
         Date.now() < retryAfter
       )
         return;
@@ -685,7 +695,7 @@ async function refresh(force = false) {
           }
           if (!response.ok) throw Error();
           const data = await response.json();
-          if (epoch !== generation || location.pathname !== path) return;
+          if (epoch !== generation || routeKey() !== path) return;
           metadata = {
             map_id: mapId(data.map_id),
             size: mapId(data.size),
@@ -706,7 +716,7 @@ async function refresh(force = false) {
           identity,
           new Promise((resolve) => setTimeout(resolve, 180)),
         ]);
-        if (epoch !== generation || location.pathname !== path) return;
+        if (epoch !== generation || routeKey() !== path) return;
       }
       const selected = selectedMap(meta);
       const own = ownTeamFor(meta);
@@ -744,7 +754,7 @@ async function refresh(force = false) {
       const entries: Entry[] = players.map(({ user }) => ({ user }));
       if (changed || !brief.available) showBrief(meta, entries);
       teamDemos.update(meta, selected, maps[selected || ""]?.name || "", match);
-      const current = () => epoch === generation && location.pathname === path;
+      const current = () => epoch === generation && routeKey() === path;
       void identity.then(() => {
         if (!current()) return;
         if (ownTeamFor(meta) !== own) {
@@ -925,7 +935,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     if (
       !settings.enabled ||
       message.match !== matchId() ||
-      location.pathname !== currentPath
+      routeKey() !== currentPath
     ) {
       reply({ error: "Lobbyn är inte längre öppen." });
       return;
@@ -948,7 +958,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     });
   if (message?.type === "openBrief")
     reply({
-      ok: !!root && currentPath === location.pathname && brief.open(root),
+      ok: !!root && currentPath === routeKey() && brief.open(root),
     });
   if (message?.type === "refresh") {
     if (!matchId() || !settings.enabled || Date.now() < retryAfter) {
@@ -965,7 +975,7 @@ let siteObserver: MutationObserver | undefined,
   positionFrame: number | undefined;
 const navigationEvents = (window as Window & { navigation?: EventTarget })
   .navigation;
-let sitePath = location.pathname,
+let sitePath = routeKey(),
   navigation: ReturnType<typeof setInterval> | undefined;
 function queuePosition() {
   if (positionFrame !== undefined) return;
@@ -991,8 +1001,8 @@ function startSite() {
   navigation = setInterval(checkPath, 750);
 }
 function checkPath() {
-  if (location.pathname !== sitePath) {
-    sitePath = location.pathname;
+  if (routeKey() !== sitePath) {
+    sitePath = routeKey();
     void refresh(true);
   }
 }

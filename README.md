@@ -6,15 +6,17 @@ Which map should we pick? Have we played these five before? Open **Översikt** n
 
 ## Install
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef) · [Download Scout 1.0.0](https://github.com/HampusSE/esplay-scout/releases/download/v1.0.0/esplay-scout-1.0.0.zip)
+[Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef) · [Download Scout 1.1.0](https://github.com/HampusSE/esplay-scout/releases/download/v1.1.0/esplay-scout-1.1.0.zip)
 
 The store can lag behind GitHub during review. For the ZIP, extract it, open `chrome://extensions` or `brave://extensions`, enable developer mode and select **Load unpacked**. Choose the folder containing `manifest.json`. Keep just one copy of Scout enabled and reload your Esplay tab.
+
+If the controls are missing after an update, open the Scout popup and choose **Ladda om matchfliken**. The version appears at the bottom of the popup.
 
 Scout is in Swedish. No Scout account, invitation or separate server is needed.
 
 ## Match day
 
-- **Kartval** compares up to ten recent results per player. A win counts once even if five teammates share it. Expand a map for individual kills, deaths, assists and links to the scoreboards.
+- **Kartval** compares up to ten recent results per player. A win counts once even if five teammates share it. During a veto, click the highlighted difference to jump to the results behind it. Expand any map for kills, deaths, assists and scoreboard links.
 - **Hämta demos** finds recent matches for the selected map. [Review the list](docs/images/downloads.png) before using your Esplay quota. Already have a recording? Choose **Demobibliotek → Välj demos**. Scout analyzes it in the browser and saves the results locally.
 - **Rundstart** shows [opening positions, duels and damage](docs/images/overview.png) from your saved matches. Switch between CT and T, then check 10, 20 or 30 seconds. Click a name for the rounds behind a number.
 - **Mina anteckningar** keeps notes tied to a player's Esplay ID. Look for them in the extension popup next time you meet.

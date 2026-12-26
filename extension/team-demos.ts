@@ -1,3 +1,4 @@
+import { routeKey } from "./match-route";
 import { element } from "./dom";
 import { steam64, type Meta } from "./identity";
 import tokens from "../shared/design.css";
@@ -113,31 +114,72 @@ export class TeamDemos {
     this.map = map;
     this.mapName = name;
     this.currentMatch = currentMatch;
-    // These are the actual minimal team headings in Esplay's lobby and results view.
+    const headers = new Map<number, HTMLElement>();
     for (const heading of Array.from(
-      document.querySelectorAll<HTMLElement>("div,span,h2,h3"),
+      document.querySelectorAll<HTMLElement>(
+        "div,span,h2,h3,h4,strong,[role=heading]",
+      ),
     )) {
+      if (heading.childElementCount > 2 || heading.textContent!.length > 32)
+        continue;
+      const label = /^(?:Lag|Team)\s*([AB])$/i.exec(
+        heading.textContent!.trim(),
+      );
       if (
-        heading.childElementCount ||
-        heading.closest("[data-fo-ui],.hs-panel,dialog,footer,nav")
+        !label ||
+        heading.closest(
+          "[data-fo-ui],.hs-panel,dialog,footer,nav,[hidden],[aria-hidden=true],button,a",
+        )
       )
         continue;
-      const label = heading.textContent?.trim() || "";
-      const match = /^(?:Lag|Team)\s+([AB])$/.exec(label);
-      if (!match) continue;
-      const team = match[1] === "A" ? 1 : 2;
-      const previous = this.controls.get(team);
-      if (previous?.host.isConnected) continue;
-      previous?.host.remove();
+      const team = label[1].toUpperCase() === "A" ? 1 : 2;
+      if (
+        !heading.getClientRects().length ||
+        getComputedStyle(heading).visibility === "hidden"
+      )
+        continue;
+      // Prefer the actual label over a flex wrapper with the same text.
+      const current = headers.get(team);
+      if (
+        !current ||
+        (current.contains(heading) &&
+          current.tagName === "DIV" &&
+          !current.matches("[role=heading]"))
+      )
+        headers.set(team, heading);
+    }
+    for (const [team, ui] of this.controls) {
+      if (
+        headers.get(team) !== ui.host.previousElementSibling ||
+        !ui.host.isConnected
+      ) {
+        ui.host.remove();
+        this.controls.delete(team);
+      }
+    }
+    for (const [team, heading] of headers) {
+      if (this.controls.has(team)) continue;
       const host = element("span");
       host.className = "esplay-scout-team-actions";
       host.style.cssText =
-        "display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;";
+        "display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;vertical-align:middle;";
       const root = host.attachShadow({ mode: "open" });
       const style = element("style");
       style.textContent =
         tokens +
-        `:host{font:12px/1.4 "Segoe UI",sans-serif;color:var(--muted)}button{font:inherit;background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:7px;padding:5px 9px;cursor:pointer}button[hidden],small[hidden]{display:none}button:hover:not(:disabled){background:#ffffff12}button:disabled{opacity:.6;cursor:default}small{font:11px/1.4 "Segoe UI",sans-serif;display:block;max-width:280px;margin-top:3px;color:var(--muted)}`;
+        `
+          :host {font:12px/1.35 "Segoe UI",sans-serif;color:var(--muted)}
+          button {font:600 12px/1.2 "Segoe UI",sans-serif;border:1px solid #ffffff20;background:#16181ee6;color:#e3e5e9;border-radius:8px;display:inline-flex;align-items:center;gap:6px;min-height:29px;padding:5px 9px;white-space:nowrap;cursor:pointer}
+          .overview {color:#ebd5af;background:#302a22;border-color:#cfb07640}
+          .overview::before {content:"";width:11px;height:11px;border:1.5px solid currentColor;border-radius:50%;background:radial-gradient(circle,currentColor 1.5px,transparent 2px)}
+          button:hover:not(:disabled) {background:#323640;border-color:#ffffff47}
+          .overview:hover {background:#463c2e!important}
+          button:focus-visible {outline-offset:2px}
+          button:disabled {opacity:.65;cursor:default}
+          small {font:12px/1.4 "Segoe UI",sans-serif;flex-basis:100%;max-width:280px;color:#dedfe3}
+          button[hidden],small[hidden]{display:none}
+          @media (max-width:1100px) {button{font-size:11px;padding:5px 7px}.overview::before{display:none}}
+        `;
       const button = element("button");
       button.type = "button";
       const note = element("small");
@@ -148,6 +190,7 @@ export class TeamDemos {
       };
       const view = element("button", "Översikt");
       view.type = "button";
+      view.className = "overview";
       view.setAttribute(
         "aria-label",
         "Matchöversikt för lag " + (team === 1 ? "A" : "B"),
@@ -159,6 +202,9 @@ export class TeamDemos {
     }
     this.render();
   }
+  get hasControls() {
+    return this.controls.size > 0;
+  }
   private render() {
     for (const [team, ui] of this.controls) {
       const label = team === 1 ? "A" : "B";
@@ -167,7 +213,7 @@ export class TeamDemos {
         ui.button.setAttribute("aria-label", "Hämta demos från Lag " + label);
       }
       ui.button.hidden = this.disconnected && !this.task;
-      ui.note.hidden = ui.button.hidden;
+      ui.note.hidden = ui.button.hidden || !this.status.get(team);
       ui.button.disabled =
         !this.map ||
         !!this.task ||
@@ -338,12 +384,12 @@ export class TeamDemos {
     this.task = task;
     const context = this.context,
       map = this.map,
-      path = location.pathname;
+      path = routeKey();
     const check = () => {
       if (
         task.signal.aborted ||
         context !== this.context ||
-        location.pathname !== path
+        routeKey() !== path
       )
         throw Error("Kartvalet eller lobbyn ändrades");
     };

@@ -146,3 +146,21 @@ footer .button {
   color: #acaeb6;
   font-size: 11px;
 }
+
+#recover {
+  width: 100%;
+  margin: 4px 0;
+}
+#recover[hidden] {
+  display: none;
+}
+#build {
+  display: block;
+  text-align: center;
+  color: #989ca6;
+  font-size: 11px;
+  margin: 6px auto 0;
+}
+#build:empty {
+  display: none;
+}

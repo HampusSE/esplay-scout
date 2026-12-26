@@ -13,6 +13,8 @@ Om fem spelare vann samma match räknas det som en vinst. Om dagens lagkamrater 
 - **Har spelat ihop** kräver minst två matcher i samma lag. Öppna rutan för att se upp till fyra par med länkar till matcherna.
 - **Du har mött** visas när Scout känner igen ditt inloggade Esplay-konto och hittar samma match med dig och en av dagens motståndare på motsatta sidor. Resultatet visas från ditt lags perspektiv.
 
+Om Esplay lägger till lagnamnen i länken behåller Scout översikten för samma match. Saknas knapparna efter en uppdatering kan du öppna tillägget och välja **Ladda om matchfliken**. När en karta har valts går det även att öppna demolistan i översikten om rapporter saknas.
+
 ## Hämta underlag
 
 Välj **Hämta demos** när kartan är bestämd. Om flera spelare har samma senaste demo på kartan räcker en hämtning. Granska urvalet, låt Esplay-fliken vara öppen och bekräfta antalet matcher. Esplays kvoter och behörigheter gäller. En hämtning kan räknas även om analysen avbryts.

@@ -4,33 +4,37 @@
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="design.css" />
     <link rel="stylesheet" href="popup.css" />
-    <title>Esplay Scout</title>
+    <title>Scout för Esplay</title>
   </head>
   <body>
     <header>
-      <span class="logo-mark">◎</span><span>esplay <strong>scout</strong></span>
+      <img src="icons/icon48.png" width="30" height="30" alt="" />
+      <strong>Scout</strong><span>för Esplay</span>
+      <small id="state">Kontrollerar</small>
     </header>
     <main>
-      <p class="eyebrow">Matchförberedelser</p>
-      <h1>Läs motståndet.</h1>
-      <p id="status">
-        Öppna en Esplay-match för att se scouting direkt i spelarraderna.
+      <h1 id="map">Matchöversikt</h1>
+      <p id="status" role="status">
+        Öppna en match på Esplay för att se spelarnas rapporter.
       </p>
-      <label for="side">Sida att scouta</label>
-      <div class="controls">
-        <select id="side" class="field">
-          <option value="ct">CT</option>
-          <option value="t">T</option></select
-        ><button id="refresh" class="button button-secondary">Uppdatera</button>
-      </div>
-      <button id="open" class="button button-primary">Öppna scouting</button
-      ><button id="import" class="button button-ghost">
-        Importera behörig fil
-      </button>
+      <section id="lobby" hidden>
+        <div class="controls">
+          <label for="side">Sida att scouta</label>
+          <select id="side" class="field">
+            <option value="ct">CT</option>
+            <option value="t">T</option>
+          </select>
+          <button id="refresh" class="button button-secondary">
+            Uppdatera
+          </button>
+        </div>
+        <button id="overview" class="button button-primary">
+          Visa matchöversikt
+        </button>
+      </section>
+      <button id="open" class="button button-secondary">Öppna scouting</button>
+      <button id="import" class="button button-ghost">Anslut Scout</button>
     </main>
-    <footer>
-      Fristående projekt. Inte skapat av eller anslutet till Esplay.
-    </footer>
     <script src="popup.js"></script>
   </body>
 </html>

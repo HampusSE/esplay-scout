@@ -1,0 +1,225 @@
+.dialog.brief,
+.dialog.player {
+  width: min(720px, calc(100vw - 24px));
+  padding: 24px;
+  scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(140deg, #1d2025 0, #151619 40%);
+  border: 1px solid #ffffff1f;
+  box-shadow: 0 20px 70px #0009;
+}
+.dialog.player {
+  width: min(440px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+.dialog::backdrop {
+  background: #08090bc7;
+  backdrop-filter: blur(5px);
+}
+.dialog :is(.header h2, h2) {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 4px 0;
+}
+.dialog .header small {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.11em;
+}
+.dialog .close {
+  font-size: 21px;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff0b;
+  flex-shrink: 0;
+}
+.dialog .close:hover {
+  background: #ffffff18;
+}
+.brief-controls,
+.brief-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.brief-controls {
+  margin: 20px 0 16px;
+}
+.choices {
+  display: flex;
+  gap: 2px;
+  background: #0e0f11;
+  border-radius: 10px;
+  padding: 3px;
+}
+.choices button {
+  border-radius: 8px;
+  color: #b9bbc2;
+  padding: 8px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 42px;
+}
+.choices [aria-pressed="true"] {
+  background: #313339;
+  color: white;
+  box-shadow: 0 1px 3px #0003;
+}
+.choices:nth-child(2) [aria-pressed="true"]:first-child {
+  color: #b4d7ff;
+  background: #26384d;
+}
+.choices:nth-child(2) [aria-pressed="true"]:last-child {
+  color: #ffdcaa;
+  background: #493725;
+}
+.brief-grid {
+  border: 1px solid #ffffff10;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #101114;
+}
+.brief-line {
+  display: grid;
+  grid-template-columns: 1.2fr 1.5fr 1fr 1fr;
+  gap: 5px 16px;
+  text-align: left;
+  width: 100%;
+  padding: 13px 15px;
+  align-items: start;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.brief-line span {
+  min-width: 0;
+}
+.brief-line strong {
+  font-weight: 600;
+}
+.brief-line span small {
+  display: block;
+  color: #a6a8b1;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.brief-line span[style]::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #d7bd91 var(--share),
+    #313239 var(--share)
+  );
+  margin-top: 7px;
+  border-radius: 3px;
+}
+.brief-line.labels {
+  font-size: 11px;
+  color: #b0b3ba;
+  background: #ffffff06;
+  padding-block: 10px;
+}
+.brief-line.person {
+  border-top: 1px solid #ffffff0f;
+  min-height: 65px;
+}
+.brief-line.person:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.brief-line.person:enabled:hover {
+  background: #ffffff09;
+}
+.brief-line.person:focus-visible {
+  outline-offset: -3px;
+}
+.no-evidence {
+  grid-column: 2/-1;
+  color: var(--muted);
+}
+.brief-note {
+  grid-column: 1/-1;
+  color: var(--accent);
+  font-size: 11px;
+}
+.brief-footer {
+  margin-top: 18px;
+}
+.brief-footer p,
+.brief-grid p {
+  flex: 1;
+  font-size: 12px;
+  color: #aaadb4;
+  margin: 0;
+  line-height: 1.55;
+}
+.brief-grid p {
+  padding: 18px;
+}
+.brief-footer button {
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 7px;
+  border-radius: 6px;
+}
+@media (max-width: 640px) {
+  .dialog.brief,
+  .dialog.player {
+    padding: 15px;
+  }
+  .brief-controls {
+    gap: 7px;
+    margin: 12px 0;
+  }
+  .choices {
+    flex: 1 1 auto;
+  }
+  .choices:first-child {
+    flex-grow: 2;
+  }
+  .choices:last-child {
+    flex-basis: 100%;
+  }
+  .choices button {
+    flex: 1 1 auto;
+    padding: 8px 7px;
+  }
+  .brief-line.labels {
+    display: none;
+  }
+  .brief-line {
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 10px;
+    padding: 12px;
+    font-size: 12px;
+  }
+  .brief-line > span:first-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brief-line span[data-title]::before {
+    content: attr(data-title);
+    font-size: 10px;
+    display: block;
+    color: #babcc2;
+    margin-bottom: 3px;
+  }
+  .no-evidence {
+    grid-column: 1/-1;
+  }
+}

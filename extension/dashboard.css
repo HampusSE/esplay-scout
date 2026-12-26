@@ -105,3 +105,13 @@ a {
     width: 100%;
   }
 }
+
+.players button[hidden] {
+  display: none;
+}
+#profile:empty {
+  display: none;
+}
+#profile h2 {
+  overflow-wrap: anywhere;
+}

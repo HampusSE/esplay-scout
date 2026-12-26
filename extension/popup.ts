@@ -1,43 +1,107 @@
 export {};
-const status = document.getElementById("status")!;
-document
-  .getElementById("open")!
-  .addEventListener("click", () =>
-    chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") }),
-  );
-document
-  .getElementById("import")!
-  .addEventListener("click", () =>
-    chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") }),
-  );
+const byId = (id: string) => document.getElementById(id)!;
+const state = byId("state"),
+  info = byId("status");
+const side = byId("side") as HTMLSelectElement;
+const refresh = byId("refresh") as HTMLButtonElement;
+const overview = byId("overview") as HTMLButtonElement;
+byId("open").onclick = () =>
+  void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+byId("import").onclick = () =>
+  void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
 
-(async () => {
-  try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-    if (!tab?.id || !tab.url || !/^https:\/\/esplay\.com\/m\//.test(tab.url)) {
-      status.textContent =
-        "Öppna en match på Esplay för scouting under spelarnas namn.";
+async function ready() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (
+    !tab?.id ||
+    !tab.url ||
+    !/^https:\/\/esplay\.com\/m\/[\w-]+\/?(?:[?#]|$)/.test(tab.url)
+  ) {
+    state.textContent = "Ingen match";
+    return;
+  }
+  const id = tab.id;
+  let poll = 0;
+  let previous = "ct";
+  let revision = 0;
+  const sync = async () => {
+    const version = revision;
+    const match = await chrome.tabs.sendMessage(id, { type: "matchSummary" });
+    if (version !== revision) return;
+    if (!match?.match) throw Error();
+    if (!match.enabled) {
+      state.textContent = "Pausad";
+      info.textContent = "Aktivera Scout i inställningarna på Esplay.";
+      byId("lobby").hidden = true;
       return;
     }
-    status.textContent =
-      "Scouting visas under spelarnamnen när identiteten är verifierad.";
-    document.getElementById("refresh")!.addEventListener("click", () => {
-      const select = document.getElementById("side") as HTMLSelectElement;
-      chrome.tabs.sendMessage(
-        tab.id!,
-        { type: "refresh", side: select.value },
-        () => {
-          status.textContent = chrome.runtime.lastError
-            ? "Ladda om Esplay för att aktivera tillägget."
-            : "Scouting uppdaterad.";
-        },
-      );
-    });
-  } catch {
-    status.textContent =
-      "Esplay-sidan kunde inte läsas. Ladda om och försök igen.";
-  }
-})();
+    state.textContent = "I lobbyn";
+    state.dataset.active = "";
+    byId("lobby").hidden = false;
+    byId("map").textContent = match.map || "Matchöversikt";
+    side.value = previous = match.side === "t" ? "t" : "ct";
+    overview.disabled = !match.players;
+    if (match.limited)
+      info.textContent =
+        "Esplay svarar inte just nu. Scout försöker igen senare.";
+    else if (!match.players) info.textContent = "Väntar på laguppställningen.";
+    else if (match.loading)
+      info.textContent =
+        "Hämtar rapporter för " + side.value.toUpperCase() + "…";
+    else if (match.needsConnection)
+      info.textContent = "Anslut Scout eller starta den lokala analystjänsten.";
+    else if (match.offline && !match.reports)
+      info.textContent = "Scoutingdatabasen är offline.";
+    else
+      info.textContent =
+        match.reports +
+        " av " +
+        match.players +
+        " spelare har mätbara rundor på " +
+        side.value.toUpperCase() +
+        ".";
+    if (
+      !match.limited &&
+      (!match.players || match.loading || match.map === "Inväntar kartval")
+    )
+      poll = window.setTimeout(() => void sync().catch(disconnected), 800);
+  };
+  await sync();
+  const update = async () => {
+    ++revision;
+    clearTimeout(poll);
+    side.disabled = refresh.disabled = true;
+    try {
+      const answer = await chrome.tabs.sendMessage(id, {
+        type: "refresh",
+        side: side.value,
+      });
+      info.textContent = answer?.ok
+        ? "Hämtar rapporter för " + side.value.toUpperCase() + " i lobbyn…"
+        : "Kan inte uppdatera just nu. Försök igen senare.";
+      if (!answer?.ok) side.value = previous;
+      else await sync();
+    } catch {
+      disconnected();
+    } finally {
+      side.disabled = refresh.disabled = false;
+    }
+  };
+  side.onchange = refresh.onclick = update;
+  overview.onclick = async () => {
+    try {
+      if ((await chrome.tabs.sendMessage(id, { type: "openBrief" }))?.ok)
+        window.close();
+      else info.textContent = "Väntar på matchens spelare.";
+    } catch {
+      disconnected();
+    }
+  };
+}
+function disconnected() {
+  state.textContent = "Ej ansluten";
+  delete state.dataset.active;
+  byId("lobby").hidden = true;
+  info.textContent = "Ladda om matchfliken för att aktivera Scout.";
+}
+void ready().catch(disconnected);

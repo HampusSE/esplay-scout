@@ -15,6 +15,9 @@ export function clearCloudCache() {
   generation++;
   cache.clear();
   flights.clear();
+  for (const rows of queues.values())
+    for (const row of rows) row.reject(Error("Anslutningen har ändrats"));
+  queues.clear();
 }
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.scoutCloudConnection) {
@@ -24,7 +27,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 export async function cloudConnection() {
   if (!connection) {
+    const requested = generation;
     const saved = await chrome.storage.local.get("scoutCloudConnection");
+    if (requested !== generation) return undefined;
     const c = saved.scoutCloudConnection;
     if (
       !CLOUD_ORIGIN ||
@@ -96,6 +101,7 @@ export async function cloudRead(message: any): Promise<unknown> {
     if (queues.has(group)) return;
     queues.set(group, pending);
     setTimeout(() => {
+      if (queues.get(group) !== pending) return;
       queues.delete(group);
       void (async () => {
         const ids = [...new Set(pending.map((row) => row.id))];
@@ -103,6 +109,8 @@ export async function cloudRead(message: any): Promise<unknown> {
           const chunk = ids.slice(offset, offset + 10),
             waiting = pending.filter((row) => chunk.includes(row.id));
           try {
+            if (waiting.some((row) => row.generation !== generation))
+              throw Error("Anslutningen har ändrats");
             const query = new URLSearchParams({
               ids: chunk.join(","),
               side: message.side,

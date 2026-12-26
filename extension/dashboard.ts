@@ -1,3 +1,4 @@
+import { evidence, type Scout } from "./evidence";
 import { importConnection } from "./connection";
 import { element } from "./dom";
 const byId = (id: string) => document.getElementById(id)!;
@@ -19,22 +20,25 @@ function status(text: string) {
   byId("status").textContent = text;
 }
 async function profile() {
+  const n = ++serial;
   const id = player.value.trim();
+  const root = byId("profile");
+  root.replaceChildren();
   if (!/^(\d{17}|esplay:\d{1,12})$/.test(id)) {
     status("Ange SteamID64 eller esplay: följt av kontots ID.");
     return;
   }
-  const n = ++serial;
+
   try {
     status("Hämtar scouting…");
-    const p = await send<any>({
+    const p = await send<Scout>({
       type: "scout",
       player_id: id,
       map: map.value,
       side: side.value,
     });
     if (n !== serial) return;
-    const root = byId("profile");
+
     root.replaceChildren(
       element(
         "h2",
@@ -44,34 +48,8 @@ async function profile() {
           " · " +
           side.value.toUpperCase(),
       ),
-      element("p", p.text),
+      evidence(p),
     );
-    if (p.notice) root.append(element("p", p.notice));
-    if (p.latest_match?.played_at)
-      root.append(
-        element(
-          "p",
-          "Matchdatum: " +
-            new Date(p.latest_match.played_at).toLocaleString("sv-SE"),
-        ),
-      );
-    for (const note of p.latest_match?.limitations || [])
-      root.append(element("p", note));
-    const metrics = element("div");
-    metrics.className = "metrics";
-    for (const m of p.metrics || []) {
-      const row = element("div");
-      row.className = "metric";
-      row.append(
-        element("strong", m.value || "Underlag saknas"),
-        element(
-          "p",
-          `${m.numerator ?? "?"}/${m.denominator} rundor · ${m.matches || p.matches || 0} matcher · ${p.status === "single_match" ? "Observerat i en match" : m.sufficient ? "Tillräckligt underlag" : "Begränsat underlag"}`,
-        ),
-      );
-      metrics.append(row);
-    }
-    root.append(metrics);
     status("Scouting uppdaterad.");
   } catch (e) {
     if (n === serial) status((e as Error).message);
@@ -86,6 +64,7 @@ async function players(append = false) {
   if (!append) root.replaceChildren();
   for (const p of r.players) {
     const b = element("button", p.name || p.id);
+    b.dataset.id = p.id;
     b.append(
       element(
         "small",
@@ -94,6 +73,9 @@ async function players(append = false) {
     );
     b.onclick = () => {
       player.value = p.id;
+      byId("players")
+        .querySelectorAll("button")
+        .forEach((other) => (other.hidden = false));
       if (
         p.maps?.length &&
         Array.from(map.options).some((o) => o.value === p.maps[0])
@@ -155,6 +137,24 @@ byId("connection-file").addEventListener("change", async (e) => {
   } catch (e) {
     status((e as Error).message);
   }
+});
+player.addEventListener("input", () => {
+  ++serial;
+  byId("profile").replaceChildren(
+    element("p", "Välj en spelare för att visa scouting."),
+  );
+  const query = player.value.trim().toLowerCase();
+  byId("players")
+    .querySelectorAll("button")
+    .forEach(
+      (b) =>
+        (b.hidden = !(b.textContent + " " + b.dataset.id)
+          .toLowerCase()
+          .includes(query)),
+    );
+});
+player.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") void profile();
 });
 byId("search").onclick = () => void profile();
 map.onchange = side.onchange = () => {

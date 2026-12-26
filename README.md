@@ -1,10 +1,12 @@
 # Scout for Esplay
 
-A small Chrome/Brave extension I made for CS2. It shows scouting reports next to player names in Esplay lobbies, based on their past demos and the selected map.
+I built Scout to answer a question I kept having in CS2 lobbies. Where does this player actually go at the start of a round?
 
-![Demo lobby](docs/images/lobby.png)
+Pick a team, CT or T, and 10, 20 or 30 seconds. Scout shows the most common positions it could identify on that map, how often each player took part in the opening duel and how often they dealt damage in the first 20 seconds. Click a name to check how many rounds went into each number.
 
-*Example data, not a real match. The interface is in Swedish.*
+![Scout match overview for a simulated Mirage lobby](docs/images/overview.png)
+
+*Example data. The interface is in Swedish.*
 
 ## Try it
 
@@ -12,7 +14,13 @@ A small Chrome/Brave extension I made for CS2. It shows scouting reports next to
 
 For manual installation, download the ZIP from [Releases](https://github.com/HampusSE/esplay-scout/releases/latest), extract it, and select the extracted folder through **Load unpacked** at `chrome://extensions` (enable developer mode first).
 
-If you build from source instead, load `extension/dist`.
+The 0.8 preview in this branch is a separate build. Run `npm ci` and `npm run build`, then load `extension/dist`. Disable any other copy of Scout while testing.
+
+## In the lobby
+
+Open **Översikt** next to either team or **Visa matchöversikt** in the extension. Compare both sides and click a player to switch between all available matches and the latest one. A missing result means Scout has no observation for that time.
+
+Scout has a separate view for use with Overtime for Esplay. When Overtime adds form to a player row, Scout keeps its reports in the match overview. Each extension has its own settings and data.
 
 Shared reports need a personal invite code, entered under **Profil och delning → Aktivera Scout**. You can also run the backend locally and import your own demos.
 
@@ -28,11 +36,11 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000> for the local dashboard. On macOS/Linux, use `.venv/bin/python` instead.
+Open <http://127.0.0.1:8000> for the local dashboard. In a player report, expand a position and click a linked round to jump to the recorded moment on the radar. On macOS/Linux, use `.venv/bin/python` instead.
 
 ## Notes
 
-This is a hobby project. Map coverage is incomplete, and reports depend on how many demos are available. One match doesn't tell you how someone always plays.
+Map coverage varies. Counts include only measurable rounds on the chosen side. A single demo describes one game. [How Scout counts rounds](docs/METRIKER.md)
 
 Not affiliated with Esplay or Valve. [Privacy](https://esplay-scout-shared.seeberghampus.workers.dev/privacy) · [Development](docs/README.md) · [Map credits](docs/KARTOR.md)
 

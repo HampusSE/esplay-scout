@@ -1,6 +1,7 @@
 import { defaults, normalize, steamIdentity, type Settings } from "./settings";
 import { element } from "./dom";
 export type SettingsContext = {
+  overview?: () => void;
   settings: () => Settings;
   apply: (settings: Settings) => void;
   refresh: (force?: boolean) => void;
@@ -80,6 +81,15 @@ export function showSettings(root: ShadowRoot, context: SettingsContext) {
       ),
     );
 
+    if (context.overview) {
+      const overview = element("button", "Visa matchöversikt");
+      overview.className = "button button-secondary";
+      overview.onclick = () => {
+        dialog.close();
+        context.overview?.();
+      };
+      dialog.append(overview);
+    }
     const group = (title: string) => dialog!.append(element("h3", title));
     const toggle = (key: keyof Settings, label: string) =>
       dialog!.append(settingControl(key, label));

@@ -1,3 +1,8 @@
+import { MatchBrief, type Entry } from "./brief";
+import { evidence, quality, type Scout } from "./evidence";
+import { roster, overtime, type Slot } from "./roster";
+import briefCss from "./brief.css";
+
 import { element } from "./dom";
 import { TeamDemos } from "./team-demos";
 import { showSettings } from "./settings-panel";
@@ -12,35 +17,29 @@ import {
   type Meta,
 } from "./identity";
 const sessionIdentity = new SessionIdentity();
-const teamDemos = new TeamDemos(send, () => {
-  cache.clear();
-  void send({ type: "clearScoutCache" }).catch(() => {});
-  schedule();
+const teamDemos = new TeamDemos(
+  send,
+  () => {
+    invalidateReports();
+    schedule();
+  },
+  (team) => {
+    if (root) brief.open(root, team);
+  },
+);
+
+const brief = new MatchBrief({
+  side: changeSide,
+  detail: ({ user, report }) => {
+    if (report) detail(report, currentMap, user.username);
+  },
+  settings: openSettings,
 });
-
-type Metric = {
-  metric: string;
-  value?: string;
-  confidence?: string;
-  denominator: number;
-  numerator?: number;
-  matches?: number;
-  sufficient: boolean;
-};
-
-type Scout = {
-  status: string;
-  text: string;
-  reason?: string;
-  freshness?: string;
-  notice?: string;
-  matches?: number;
-  metrics?: Metric[];
-  tags?: string[];
-  updated_at?: string;
-  latest_match?: { played_at?: string; limitations?: string[] };
-};
-
+let currentMap: string | undefined;
+let activeRoster = "";
+let retryAfter = 0;
+const signatures = new WeakMap<HTMLElement, string>();
+const bindings = new WeakMap<HTMLElement, HTMLAnchorElement>();
 let settings: Settings = { ...defaults },
   metadata: Meta | null = null,
   lastMetadata = 0,
@@ -88,16 +87,21 @@ const css =
 
 .dialog::backdrop{background:#0006}.header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}h2{font-size:18px;margin:0}h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin:22px 0 10px}p{font-size:12px;color:var(--muted)}label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;padding:8px 0}select{max-width:155px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}input{appearance:none;flex-shrink:0;width:28px;height:16px;border:1px solid var(--subtle);border-radius:10px;background:var(--bg);position:relative;cursor:pointer}input::after{content:'';position:absolute;left:3px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--muted);transition:transform 140ms var(--ease)}input:checked{background:var(--accent);border-color:var(--accent)}input:checked::after{background:var(--accent-text);transform:translateX(12px)}button.close{padding:4px 9px;border-radius:6px;font-size:20px}.actions{display:flex;flex-wrap:wrap;gap:8px}.actions button{font-size:12px}.status{border-top:1px solid var(--line);margin-top:18px;padding-top:10px}dl{font-size:12px}dt{color:var(--muted);margin-top:12px}dd{margin:3px 0;color:var(--text)}@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 
-`;
+` +
+  briefCss;
 
 function visible(e: Element) {
   return e.getClientRects().length > 0;
 }
 
+function matchId() {
+  return location.pathname.match(/^\/m\/([A-Za-z0-9_-]+)\/?$/)?.[1] || null;
+}
 function inspect() {
   return {
     url: location.origin + location.pathname,
-    match: location.pathname.match(/^\/m\/([A-Za-z0-9_-]+)/)?.[1] || null,
+    match: matchId(),
+
     ids: Array.from(
       new Set(
         Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
@@ -157,13 +161,20 @@ async function getScout(id: string, map: string | undefined) {
   )
     return old.data;
   if (inflight.has(key)) return inflight.get(key)!;
-  const request = send<Scout>({
+  const request: Promise<Scout> = send<Scout>({
     type: "scout",
     player_id: id,
     map,
     side: settings.side,
   })
     .then((data) => {
+      if (
+        !data ||
+        typeof data.status !== "string" ||
+        typeof data.text !== "string"
+      )
+        throw Error("Ogiltigt svar");
+      if (inflight.get(key) !== request) return data;
       if (cache.size >= 200) cache.delete(cache.keys().next().value!);
       cache.set(key, { at: Date.now(), data });
       setStatus(true);
@@ -175,84 +186,99 @@ async function getScout(id: string, map: string | undefined) {
       }
       return data;
     })
-    .finally(() => inflight.delete(key));
+    .finally(() => {
+      if (inflight.get(key) === request) inflight.delete(key);
+    });
   inflight.set(key, request);
   return request;
 }
 
-function detail(result: Scout, map: string | undefined) {
+function detail(result: Scout, map: string | undefined, username: string) {
+  if (result.status === "connection_required") {
+    void send({ type: "dashboard" });
+    return;
+  }
   if (!root || !settings.details) return;
   root.querySelector("#esplay-scout-detail")?.remove();
   const dialog = element("dialog");
   dialog.id = "esplay-scout-detail";
-  dialog.className = "dialog";
+  dialog.className = "dialog player";
+  dialog.setAttribute("aria-label", "Scouting för " + username);
   const header = element("div");
   header.className = "header";
-  header.append(element("h2", "Spelarens scouting"));
+  const name = element("div");
+  name.append(
+    element(
+      "small",
+      (maps[map || ""]?.name || "Ingen karta vald").toUpperCase() +
+        "   /   " +
+        settings.side.toUpperCase(),
+    ),
+    element("h2", username),
+  );
   const close = element("button", "×");
   close.className = "close";
   close.setAttribute("aria-label", "Stäng spelarvy");
   close.onclick = () => dialog.close();
-  header.append(close);
-  dialog.append(
-    header,
-    element(
-      "p",
-      (maps[map || ""]?.name || "Ingen karta vald") +
-        " · " +
-        settings.side.toUpperCase(),
-    ),
-    element("p", result.text),
-  );
-
-  if (result.reason === "identity_unlinked")
-    dialog.append(
-      element(
-        "p",
-        "Esplay-ID:t saknar ännu en verifierad koppling till demofilernas Steam-ID. Koppla profilen i dashboarden eller hämta kopplingen från en godkänd delad databas.",
-      ),
-    );
-  const dl = element("dl");
-  for (const metric of result.metrics || []) {
-    dl.append(
-      element(
-        "dt",
-        metric.metric === "opening_duel"
-          ? "Deltagande i första duellen"
-          : metric.metric === "areas_10_30s"
-            ? "Områden vid 10/20/30 sekunder"
-            : metric.metric === "damage_0_20s"
-              ? "Skada under första 20 sekunderna"
-              : "Position vid " +
-                metric.metric.replace("position_", "").replace("s", "") +
-                " sekunder",
-      ),
-      element(
-        "dd",
-        `${result.status === "single_match" ? "Observerat i en match" : metric.sufficient ? "Tillräckligt underlag" : "Begränsat underlag"} · ${metric.numerator ?? "?"}/${metric.denominator} rundor${metric.value ? " · " + metric.value : ""}`,
-      ),
-    );
+  header.append(name, close);
+  dialog.append(header, evidence(result));
+  if (!root.querySelector("#esplay-scout-brief[open]")) {
+    const all = element("button", "Visa matchöversikt");
+    all.className = "button button-secondary";
+    all.onclick = () => {
+      dialog.close();
+      if (root) brief.open(root);
+    };
+    dialog.append(all);
   }
-  if (result.latest_match?.played_at)
-    dialog.append(
-      element(
-        "p",
-        "Matchdatum: " +
-          new Date(result.latest_match.played_at).toLocaleString("sv-SE"),
-      ),
-    );
-  for (const note of result.latest_match?.limitations || [])
-    dialog.append(element("p", note));
-  dialog.append(
-    dl,
-    element(
-      "p",
-      `${result.matches ?? 0} analyserade matcher. Endast styrkta observationer visas. Aggression, re-peek och rotationer saknar ännu analysstöd.`,
-    ),
-  );
   root.append(dialog);
   dialog.showModal();
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
+}
+function changeSide(value: string, force = false) {
+  const next = value === "t" ? "t" : "ct";
+  if (force) invalidateReports();
+  if (next !== settings.side || force) {
+    generation++;
+    controller?.abort();
+    settings.side = next;
+    clearRows();
+    root?.querySelector("#esplay-scout-detail")?.remove();
+    if (metadata)
+      showBrief(
+        metadata,
+        roster(metadata.users).map(({ user }) => ({ user })),
+      );
+    if (force) lastMetadata = 0;
+    void refresh(force);
+  }
+}
+function invalidateReports() {
+  cache.clear();
+  inflight.clear();
+  void send({ type: "clearScoutCache" }).catch(() => {});
+}
+function showBrief(meta: Meta, entries: Entry[]) {
+  const own = ownTeamFor(meta);
+  brief.update({
+    entries: entries.filter(({ user, report }) => {
+      if (own && !(user.team === own ? settings.teammates : settings.opponents))
+        return false;
+      if (!settings.teammates && !settings.opponents) return false;
+      return (
+        settings.insufficient ||
+        !report ||
+        ["ready", "single_match"].includes(report.status)
+      );
+    }),
+    side: settings.side,
+    own,
+    details: settings.details,
+    tags: settings.tags,
+    map:
+      maps[currentMap || ""]?.name ||
+      (meta.map_id ? "Kartan saknar stöd" : "Inväntar kartval"),
+  });
 }
 
 function ownTeamFor(meta: Meta) {
@@ -284,7 +310,7 @@ async function updatePipeline(meta: Meta, map: string | undefined) {
     refresh_old: true,
     current_only: true,
   };
-  const key = JSON.stringify([inspect().match, data]);
+  const key = JSON.stringify([matchId(), data]);
   if (key === lastPlanKey && Date.now() - lastPlanAt < 30000) return;
   lastPlanKey = key;
   lastPlanAt = Date.now();
@@ -295,6 +321,7 @@ async function updatePipeline(meta: Meta, map: string | undefined) {
       history_status: string;
       reason: string;
     }>({ type: "pipelinePlan", data });
+    if (key !== lastPlanKey) return;
     const active = result.jobs.filter((j) =>
       ["queued", "running", "retry"].includes(j.status),
     ).length;
@@ -306,27 +333,22 @@ async function updatePipeline(meta: Meta, map: string | undefined) {
     const state = root?.querySelector(".pipeline-status");
     if (state) state.textContent = pipelineText;
   } catch {
+    if (key !== lastPlanKey) return;
     pipelineText =
       "Importkön kunde inte nås. Sparad scouting visas fortfarande.";
-    lastPlanKey = "";
+    lastPlanAt = Date.now();
   }
 }
 
 function place(
-  anchor: HTMLAnchorElement,
+  { anchor, container }: Slot,
   result: Scout,
   map: string | undefined,
+  username: string,
 ) {
-  const row = anchor.closest<HTMLElement>("div.truncate.pl-1.py-1");
-  const container = anchor.parentElement?.parentElement;
-  if (!container || !row) return;
-
-  let host = row.querySelector<HTMLElement>(".esplay-scout-inline");
-  if (host && host.parentElement !== container) {
-    host.remove();
-    host = undefined as any;
-  }
-
+  let host = container.querySelector<HTMLElement>(
+    ":scope > .esplay-scout-inline",
+  );
   if (
     !settings.insufficient &&
     !["ready", "single_match"].includes(result.status)
@@ -344,6 +366,7 @@ function place(
     container.append(host);
   }
 
+  bindings.set(host, anchor);
   const compact =
     settings.layout === "compact" ||
     enhancer() ||
@@ -364,16 +387,13 @@ function place(
   const label =
     (map ? settings.side.toUpperCase() + " · " : "") +
     tags +
-    (result.notice
-      ? " · " + result.notice
-      : result.freshness === "stale"
-        ? " · Äldre underlag"
-        : result.freshness === "unknown" && result.status === "ready"
-          ? " · Matchdatum saknas"
-          : "");
+    (quality(result) ? " · " + quality(result) : "");
 
   const signature = JSON.stringify([
     label,
+    username,
+    map,
+    settings.side,
     compact,
     settings.size,
     settings.details,
@@ -381,8 +401,8 @@ function place(
     settings.confidence,
     result,
   ]);
-  if (host.dataset.signature === signature) return;
-  host.dataset.signature = signature;
+  if (signatures.get(host) === signature) return;
+  signatures.set(host, signature);
 
   const shadow = host.shadowRoot!;
   shadow.replaceChildren();
@@ -395,10 +415,10 @@ function place(
   button.disabled =
     !settings.details && result.status !== "connection_required";
   button.title = label;
-  button.onclick = () =>
-    result.status === "connection_required"
-      ? void send({ type: "dashboard" })
-      : detail(result, map);
+  button.onclick = (event) => {
+    event.stopPropagation();
+    detail(result, map, username);
+  };
   shadow.append(style, button);
 
   if (!compact && (settings.rounds || settings.confidence)) {
@@ -418,6 +438,11 @@ function clearRows() {
 function openSettings() {
   if (!root) return;
   showSettings(root, {
+    overview: brief.available
+      ? () => {
+          if (root) brief.open(root);
+        }
+      : undefined,
     settings: () => settings,
     apply: (next) => {
       settings = normalize(next);
@@ -428,9 +453,8 @@ function openSettings() {
     refresh: schedule,
     clearRows,
     clearCache: () => {
-      cache.clear();
+      invalidateReports();
       lastMetadata = 0;
-      void send({ type: "clearScoutCache" }).catch(() => {});
     },
     status: () => connection + " · " + updated,
     pipeline: () => pipelineText,
@@ -539,7 +563,10 @@ function mount() {
   button.setAttribute("aria-haspopup", "dialog");
   button.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>';
-  button.onclick = openSettings;
+  button.onclick = () => {
+    if (root && overtime() && brief.open(root)) return;
+    openSettings();
+  };
   root.append(style, button);
   document.body.append(ui);
   positionLauncher();
@@ -567,9 +594,8 @@ async function refresh(force = false) {
   const serial = ++refreshSerial;
   try {
     mount();
-    positionLauncher();
     const path = location.pathname,
-      match = inspect().match;
+      match = matchId();
     sitePath = path;
     if (!match || path.endsWith("/replay")) {
       if (currentPath) stopLobby();
@@ -580,10 +606,11 @@ async function refresh(force = false) {
       currentPath = path;
       startLobby();
     }
-    mount();
-    positionLauncher();
     if (!settings.enabled) {
       clearRows();
+      brief.clear();
+      activeRoster = "";
+      root?.querySelector("#esplay-scout-detail")?.remove();
       teamDemos.clear();
       lobbyIdentities.stop();
       return;
@@ -600,7 +627,12 @@ async function refresh(force = false) {
           return;
         }
       }
-      if (epoch !== generation) return;
+      if (
+        epoch !== generation ||
+        location.pathname !== path ||
+        Date.now() < retryAfter
+      )
+        return;
 
       if (
         force ||
@@ -614,9 +646,18 @@ async function refresh(force = false) {
             "/api/match/get?id=" + encodeURIComponent(match),
             { credentials: "same-origin", signal: activeController.signal },
           );
+          if ([401, 403, 429].includes(response.status)) {
+            const retry = response.headers.get("Retry-After");
+            const until =
+              retry && /^\d+$/.test(retry)
+                ? Date.now() + Number(retry) * 1000
+                : Date.parse(retry || "");
+            if (epoch === generation)
+              retryAfter = Math.max(Date.now() + 60000, until || 0);
+          }
           if (!response.ok) throw Error();
           const data = await response.json();
-          if (epoch !== generation) return;
+          if (epoch !== generation || location.pathname !== path) return;
           metadata = {
             map_id: data.map_id,
             users: Array.isArray(data.users) ? data.users : [],
@@ -627,119 +668,123 @@ async function refresh(force = false) {
         }
       }
 
-      void sessionIdentity.refresh().then(() => {
-        if (location.pathname === path && metadata && ownTeamFor(metadata))
-          void updatePipeline(metadata, selectedMap(metadata));
-      });
       const meta = metadata!;
       const selected = selectedMap(meta);
-      teamDemos.update(meta, selected, maps[selected || ""]?.name || "", match);
-
-      // Lookup starts independently: existing Esplay-linked scouting stays visible
-      // while verified profile responses unlock reads directly by SteamID64.
-      void lobbyIdentities.refresh(meta.users).catch(() => {});
-
-      void updatePipeline(meta, selected);
-      const anchors = Array.from(
-        document.querySelectorAll<HTMLAnchorElement>('a.truncate[href^="/u/"]'),
-      ).filter(
-        (a) =>
-          visible(a) &&
-          a.textContent?.trim() &&
-          a.closest("div.truncate.pl-1.py-1"),
+      const own = ownTeamFor(meta);
+      const players = roster(meta.users).filter(({ user }) =>
+        own === undefined
+          ? settings.teammates || settings.opponents
+          : own === user.team
+            ? settings.teammates
+            : settings.opponents,
       );
-
+      const rosterKey = JSON.stringify([
+        path,
+        meta.map_id,
+        settings.side,
+        players.map(({ user }) => [user.id, user.username, user.team]),
+      ]);
+      const changed = rosterKey !== activeRoster;
+      if (changed) {
+        activeRoster = rosterKey;
+        currentMap = selected;
+        clearRows();
+        root?.querySelector("#esplay-scout-detail")?.remove();
+      }
+      const slots = new Set(players.map((p) => p.slot?.container));
+      for (const host of Array.from(
+        document.querySelectorAll<HTMLElement>(".esplay-scout-inline"),
+      )) {
+        if (
+          !host.parentElement ||
+          !slots.has(host.parentElement) ||
+          !bindings.get(host)?.isConnected
+        )
+          host.remove();
+      }
+      const entries: Entry[] = players.map(({ user }) => ({ user }));
+      if (changed || !brief.available) showBrief(meta, entries);
+      teamDemos.update(meta, selected, maps[selected || ""]?.name || "", match);
+      const current = () => epoch === generation && location.pathname === path;
+      void sessionIdentity.refresh().then(() => {
+        if (!current()) return;
+        if (ownTeamFor(meta) !== own) schedule();
+        if (selected && ownTeamFor(meta)) void updatePipeline(meta, selected);
+      });
+      const waitForMap = !selected && (!!meta.map_id || settings.mapOnly);
+      if (!waitForMap) {
+        void lobbyIdentities.refresh(meta.users).catch(() => {});
+        if (selected) void updatePipeline(meta, selected);
+      }
       await Promise.all(
-        anchors.slice(0, 20).map(async (anchor) => {
-          let slug;
-          try {
-            slug = decodeURIComponent(new URL(anchor.href).pathname.slice(3));
-          } catch {
-            return;
-          }
-          const user = meta.users.find((u) => u.username === slug);
-          if (!user || !Number.isSafeInteger(user.id)) return;
-
-          const ownTeam = ownTeamFor(meta);
-          const own = ownTeam === undefined ? null : ownTeam === user.team;
-          if (
-            (own === true && !settings.teammates) ||
-            (own === false && !settings.opponents) ||
-            (own === null && !settings.teammates && !settings.opponents)
-          ) {
-            anchor
-              .closest("div.truncate.pl-1.py-1")
-              ?.querySelector(".esplay-scout-inline")
-              ?.remove();
-            return;
-          }
-
-          try {
-            const scoutId = identities[String(user.id)] || "esplay:" + user.id;
-            const data = await getScout(scoutId, selected || undefined);
-            const linkedData =
-              !identities[String(user.id)] &&
-              data.reason === "identity_unlinked"
-                ? {
-                    ...data,
-                    reason: "identity_lookup",
-                    text: lobbyIdentities.searching(user.id)
-                      ? "Söker Steam-koppling…"
-                      : "Steam-kopplingen kunde inte hämtas",
-                    tags: [],
-                  }
-                : data;
-            const displayData =
-              !selected && settings.mapOnly
-                ? { ...linkedData, text: "Inväntar kartval" }
-                : linkedData;
-
-            if (
-              epoch === generation &&
-              anchor.isConnected &&
-              location.pathname === path
-            )
-              place(
-                anchor,
-                own === null && (!settings.teammates || !settings.opponents)
-                  ? {
-                      ...displayData,
-                      notice: displayData.notice || "Lag ej identifierat",
-                    }
-                  : displayData,
-                selected,
-              );
-          } catch (error) {
-            setStatus(false);
-            if (epoch === generation && anchor.isConnected) {
+        players.map(async ({ user, slot }, index) => {
+          const id = identities[String(user.id)] || "esplay:" + user.id;
+          let report: Scout;
+          if (waitForMap) {
+            report = meta.map_id
+              ? { status: "unsupported", text: "Kartan saknar stöd" }
+              : { status: "waiting", text: "Inväntar kartval" };
+          } else
+            try {
+              report = await getScout(id, selected);
+              if (
+                !identities[String(user.id)] &&
+                report.reason === "identity_unlinked"
+              ) {
+                report = {
+                  ...report,
+                  reason: "identity_lookup",
+                  text: lobbyIdentities.searching(user.id)
+                    ? "Söker Steam-koppling…"
+                    : "Steam-kopplingen kunde inte hämtas",
+                  tags: [],
+                };
+              }
+            } catch (error) {
+              if (!current()) return;
+              setStatus(false);
               const previous = cache.get(
-                [
-                  identities[String(user.id)] || "esplay:" + user.id,
-                  selected,
-                  settings.side,
-                ].join("|"),
+                [id, selected, settings.side].join("|"),
               )?.data;
-              place(
-                anchor,
-                previous
-                  ? { ...previous, notice: "Uppdatering misslyckades" }
-                  : {
-                      status: (error as Error).message.includes("Anslut Scout")
-                        ? "connection_required"
-                        : "offline",
-                      text: (error as Error).message.includes("Anslut Scout")
-                        ? "Anslut Scout för scouting"
-                        : "Scoutingdatabasen är offline",
-                    },
-                selected,
-              );
+              const login = (error as Error).message.includes("Anslut Scout");
+              report = previous
+                ? { ...previous, notice: "Uppdatering misslyckades" }
+                : login
+                  ? {
+                      status: "connection_required",
+                      text: "Anslut Scout för scouting",
+                    }
+                  : { status: "offline", text: "Scoutingdatabasen är offline" };
             }
-          }
+          if (!current()) return;
+          if (own === undefined && (!settings.teammates || !settings.opponents))
+            report = {
+              ...report,
+              notice: report.notice || "Lag ej identifierat",
+            };
+          entries[index].report = report;
+          if (changed) showBrief(meta, entries);
+          if (
+            slot?.anchor.isConnected &&
+            slot.container.contains(slot.anchor) &&
+            slot.anchor.textContent?.trim().toLowerCase() ===
+              user.username.toLowerCase() &&
+            !slot.anchor.closest(".hs-anchor")
+          )
+            place(slot, report, selected, user.username);
         }),
       );
+      if (current()) showBrief(meta, entries);
     } catch {
-      if (epoch === generation) clearRows();
-      /* Authorization failures never trigger guessed metadata. */
+      if (epoch === generation) {
+        clearRows();
+        teamDemos.clear();
+        brief.clear();
+        root?.querySelector("#esplay-scout-detail")?.remove();
+        metadata = null;
+        if (!controller?.signal.aborted)
+          retryAfter = Math.max(retryAfter, Date.now() + 3000);
+      }
     }
   } finally {
     if (serial === refreshSerial) {
@@ -755,29 +800,56 @@ async function refresh(force = false) {
 }
 
 function schedule(force = false) {
+  if (pending && !force) return;
   clearTimeout(pending);
-  pending = setTimeout(() => void refresh(force), 250);
+  pending = setTimeout(() => {
+    pending = undefined;
+    void refresh(force);
+  }, 180);
+}
+
+const ownedSelector =
+  "#esplay-scout-root,.esplay-scout-inline,.esplay-scout-team-actions,[data-fo-ui]";
+function externalChange(records: MutationRecord[]) {
+  return records.some((r) => {
+    if ((r.target as Element).closest?.(ownedSelector)) return false;
+    // Ignore text-only clocks and chat counters. Reused links are checked separately.
+    if (
+      r.type === "attributes" ||
+      (r.target as Element).closest?.('a[href*="/u/"]')
+    )
+      return true;
+    return (
+      Array.from(r.addedNodes).some(
+        (n) =>
+          n instanceof Element &&
+          !n.matches(".esplay-scout-inline,.esplay-scout-team-actions"),
+      ) || Array.from(r.removedNodes).some((n) => n instanceof Element)
+    );
+  });
 }
 
 function startLobby() {
   observer = new MutationObserver((records) => {
-    if (
-      records.every((r) =>
-        (r.target as Element).closest?.(
-          "#esplay-scout-root,.esplay-scout-inline,.esplay-scout-team-actions",
-        ),
-      )
-    )
-      return;
-    schedule();
+    if (externalChange(records)) schedule();
   });
-  observer.observe(document.body, { subtree: true, childList: true });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["href"],
+  });
   timer = setInterval(() => {
     if (document.visibilityState === "visible") void refresh();
   }, 1500);
 }
 
 function stopLobby() {
+  activeRoster = "";
+  currentMap = undefined;
+  lastPlanKey = "";
+  pipelineText = "";
+  brief.clear();
   teamDemos.clear();
   lobbyIdentities.stop();
   generation++;
@@ -790,6 +862,7 @@ function stopLobby() {
   observer = undefined;
   clearInterval(timer);
   clearTimeout(pending);
+  pending = undefined;
   clearRows();
   root?.querySelector("#esplay-scout-detail")?.remove();
   metadata = null;
@@ -799,11 +872,24 @@ function stopLobby() {
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.type === "inspect") reply(inspect());
+  if (message?.type === "matchSummary")
+    reply({
+      match: matchId(),
+      limited: Date.now() < retryAfter,
+      enabled: settings.enabled,
+      side: settings.side,
+      ...brief.summary,
+    });
+  if (message?.type === "openBrief")
+    reply({
+      ok: !!root && currentPath === location.pathname && brief.open(root),
+    });
   if (message?.type === "refresh") {
-    settings.side = message.side === "t" ? "t" : "ct";
-    generation++;
-    controller?.abort();
-    schedule(true);
+    if (!matchId() || !settings.enabled || Date.now() < retryAfter) {
+      reply({ ok: false });
+      return;
+    }
+    changeSide(message.side, true);
     reply({ ok: true });
   }
 });
@@ -811,6 +897,8 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
 // Site-wide settings have their own lifecycle; leaving a lobby stops only scouting.
 let siteObserver: MutationObserver | undefined,
   positionFrame: number | undefined;
+const navigationEvents = (window as Window & { navigation?: EventTarget })
+  .navigation;
 let sitePath = location.pathname,
   navigation: ReturnType<typeof setInterval> | undefined;
 function queuePosition() {
@@ -825,15 +913,7 @@ function startSite() {
   if (siteObserver) return;
   mount();
   siteObserver = new MutationObserver((records) => {
-    if (
-      records.every((r) =>
-        (r.target as Element).closest?.(
-          "#esplay-scout-root,.esplay-scout-inline,.esplay-scout-team-actions",
-        ),
-      )
-    )
-      return;
-    queuePosition();
+    if (externalChange(records)) queuePosition();
   });
   siteObserver.observe(document.body, { subtree: true, childList: true });
   window.addEventListener("resize", queuePosition);
@@ -841,14 +921,17 @@ function startSite() {
     passive: true,
     capture: true,
   });
-  navigation = setInterval(() => {
-    if (location.pathname !== sitePath) {
-      sitePath = location.pathname;
-      void refresh(true);
-    }
-  }, 750);
+  navigationEvents?.addEventListener("navigatesuccess", checkPath);
+  navigation = setInterval(checkPath, 750);
+}
+function checkPath() {
+  if (location.pathname !== sitePath) {
+    sitePath = location.pathname;
+    void refresh(true);
+  }
 }
 window.addEventListener("pagehide", () => {
+  navigationEvents?.removeEventListener("navigatesuccess", checkPath);
   clearInterval(navigation);
   railObserver?.disconnect();
   railObserver = undefined;
@@ -879,6 +962,10 @@ chrome.storage?.onChanged.addListener((changes, area) => {
     if (changes.esplayScoutSettings)
       settings = normalize(changes.esplayScoutSettings.newValue);
     cache.clear();
+    inflight.clear();
+    brief.clear();
+    activeRoster = "";
+    root?.querySelector("#esplay-scout-detail")?.remove();
     maps = {};
     generation++;
     controller?.abort();

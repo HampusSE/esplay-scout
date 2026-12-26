@@ -52,7 +52,9 @@ async function esplay(
         "Esplay nekade hämtningen. Kontrollera åtkomst och abonnemang.",
       );
     if (response.status === 429)
-      throw Error("Ditt Esplay-kontos kvot eller anropsgräns är nådd. Försök senare. Sparad scouting visas som vanligt.");
+      throw Error(
+        "Ditt Esplay-kontos kvot eller anropsgräns är nådd. Försök senare. Sparad scouting visas som vanligt.",
+      );
     if (!response.ok)
       throw Error(
         "Esplay kunde inte slutföra hämtningen (" + response.status + ")",
@@ -79,6 +81,7 @@ export class TeamDemos {
   constructor(
     private send: Send,
     private changed: () => void,
+    private overview: (team: number) => void,
   ) {}
 
   update(
@@ -106,15 +109,14 @@ export class TeamDemos {
     for (const heading of Array.from(
       document.querySelectorAll<HTMLElement>("div,span,h2,h3"),
     )) {
-      const label = heading.textContent?.trim() || "";
-      const match = /^(?:Lag|Team)\s+([AB])$/.exec(label);
       if (
-        !match ||
-        Array.from(heading.children).some(
-          (child) => child.textContent?.trim() === label,
-        )
+        heading.childElementCount ||
+        heading.closest("[data-fo-ui],.hs-panel,dialog,footer,nav")
       )
         continue;
+      const label = heading.textContent?.trim() || "";
+      const match = /^(?:Lag|Team)\s+([AB])$/.exec(label);
+      if (!match) continue;
       const team = match[1] === "A" ? 1 : 2;
       const previous = this.controls.get(team);
       if (previous?.host.isConnected) continue;
@@ -122,7 +124,7 @@ export class TeamDemos {
       const host = element("span");
       host.className = "esplay-scout-team-actions";
       host.style.cssText =
-        "display:inline-flex;align-items:center;gap:6px;max-width:100%;";
+        "display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;";
       const root = host.attachShadow({ mode: "open" });
       const style = element("style");
       style.textContent =
@@ -134,7 +136,14 @@ export class TeamDemos {
       note.setAttribute("role", "status");
       note.setAttribute("aria-live", "polite");
       button.onclick = () => void this.run(team);
-      root.append(style, button, note);
+      const view = element("button", "Översikt");
+      view.type = "button";
+      view.setAttribute(
+        "aria-label",
+        "Matchöversikt för lag " + (team === 1 ? "A" : "B"),
+      );
+      view.onclick = () => this.overview(team);
+      root.append(style, view, button, note);
       heading.after(host);
       this.controls.set(team, { host, button, note });
     }

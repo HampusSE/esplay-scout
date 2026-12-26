@@ -1,5 +1,9 @@
 # Demo imports
 
+In the extension, open **Demobibliotek → Välj demos**. Choose up to ten CS2 recordings. Scout supports raw, Zstandard and gzip files up to 384 MB uncompressed. The browser library keeps results from up to 60 matches. You can also use **Hämta demos** in an Esplay lobby after the map is selected. Review the selected matches before confirming. Esplay controls access and quotas.
+
+## Optional Python analyzer
+
 Start the local backend and open http://127.0.0.1:8000 to import a CS2 `.dem` file. Set `SCOUT_DEMO_INBOX` to watch a folder for new demos. Original files stay in place; the queue removes its own working copies after processing.
 
 ## JSON fixtures

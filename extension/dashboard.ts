@@ -1,9 +1,14 @@
+import { imports } from "./imports";
+import { library, localPlayers, browserReport } from "./browser-book";
 import { notebook } from "./notes";
 import { evidence, type Scout } from "./evidence";
 import { importConnection } from "./connection";
 import { element } from "./dom";
 const byId = (id: string) => document.getElementById(id)!;
 notebook(byId("notebook"));
+imports();
+let external = false,
+  connected = false;
 const player = byId("player") as HTMLInputElement,
   map = byId("map") as HTMLSelectElement,
   side = byId("side") as HTMLSelectElement;
@@ -33,18 +38,27 @@ async function profile() {
 
   try {
     status("Hämtar scouting…");
-    const p = await send<Scout>({
-      type: "scout",
-      player_id: id,
-      map: map.value,
-      side: side.value,
-    });
+    const p =
+      browserReport(
+        await library().catch(() => []),
+        id,
+        map.value,
+        side.value === "t" ? "t" : "ct",
+      ) ??
+      (await send<Scout>({
+        type: "scout",
+        player_id: id,
+        map: map.value,
+        side: side.value,
+      }));
     if (n !== serial) return;
 
     root.replaceChildren(
       element(
         "h2",
-        id +
+        (Array.from(byId("players").querySelectorAll("button")).find(
+          (b) => b.dataset.id === id,
+        )?.firstChild?.textContent || id) +
           " · " +
           map.selectedOptions[0].textContent +
           " · " +
@@ -58,10 +72,18 @@ async function profile() {
   }
 }
 async function players(append = false) {
-  const r = await send<any>({
-    type: "playerList",
-    cursor: append ? cursor : undefined,
-  });
+  const games = await library().catch(() => []);
+  const saved = localPlayers(games);
+  const r = external
+    ? await send<any>({
+        type: "playerList",
+        cursor: append ? cursor : undefined,
+      })
+    : { players: [], next_cursor: null };
+  r.players = r.players.filter(
+    (p: { id: string }) => !saved.some((v) => v.id === p.id),
+  );
+  if (!append) r.players.unshift(...saved);
   const root = byId("players");
   if (!append) root.replaceChildren();
   for (const p of r.players) {
@@ -70,7 +92,16 @@ async function players(append = false) {
     b.append(
       element(
         "small",
-        `${p.matches || 0} matcher · ${(p.maps || []).join(", ")}`,
+        String(p.matches || 0) +
+          (p.matches === 1 ? " match" : " matcher") +
+          " · " +
+          (p.maps || [])
+            .map(
+              (id: string) =>
+                Array.from(map.options).find((o) => o.value === id)
+                  ?.textContent || id,
+            )
+            .join(", "),
       ),
     );
     b.onclick = () => {
@@ -83,10 +114,19 @@ async function players(append = false) {
         Array.from(map.options).some((o) => o.value === p.maps[0])
       )
         map.value = p.maps[0];
+      const currentSide = side.value === "t" ? "t" : "ct";
+      const otherSide = currentSide === "t" ? "ct" : "t";
+      if (
+        !browserReport(games, p.id, map.value, currentSide) &&
+        browserReport(games, p.id, map.value, otherSide)
+      )
+        side.value = otherSide;
       void profile();
     };
     root.append(b);
   }
+  byId("roster").hidden = byId("profile").hidden =
+    !append && !r.players.length && !external;
   if (!append && !r.players.length)
     root.append(
       element(
@@ -102,22 +142,24 @@ async function load() {
     const state = await send<{ cloud: boolean; local: boolean }>({
       type: "connectionStatus",
     });
+    external = state.cloud || state.local;
+    connected = state.cloud;
+    if (connected) void analysisQueue();
     byId("connect").hidden = state.cloud;
-    if (!state.cloud && !state.local) {
-      status(
-        "Anteckningar och matchhistorik fungerar redan. Anslut Scout för att läsa demorapporter.",
-      );
-      return;
-    }
+    byId("analysis").hidden = !connected;
     status(
       state.cloud
-        ? "Molndatabasen är ansluten. Lokal analys är valfri."
-        : "Ansluten till den lokala databasen.",
+        ? "Molndatabasen är ansluten."
+        : state.local
+          ? "Ansluten till den lokala databasen."
+          : (await library().catch(() => [])).length
+            ? "Välj en spelare för att granska de sparade rundorna."
+            : "I en Esplay-lobby kan du också välja Hämta demos vid ett lag.",
     );
     const maps = await send<Record<string, { name: string }>>({ type: "maps" });
     const selected = map.value;
     map.replaceChildren();
-    for (const [key, m] of Object.entries(maps)) {
+    for (const [key, m] of Object.entries(maps).filter(([, v]) => v?.name)) {
       const option = element("option", m.name);
       option.value = key;
       map.append(option);
@@ -170,13 +212,13 @@ byId("local").onclick = async () => {
     void chrome.tabs.create({ url: "http://127.0.0.1:8000/#import" });
   else
     status(
-      "Lokal demoimport kräver att analystjänsten körs på datorn. Molnscouting fungerar utan den.",
+      "Lokal demoimport kräver att analystjänsten körs på datorn. Du kan välja demofiler direkt överst på sidan.",
     );
 };
 void load();
 
 async function analysisQueue() {
-  if (document.hidden) return;
+  if (!connected || document.hidden) return;
   try {
     const state = await send<{
       available: boolean;
@@ -223,8 +265,12 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", () => clearTimeout(queueTimer));
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.scoutCloudConnection) {
+  if (
+    area === "local" &&
+    (changes.scoutCloudConnection || changes.scoutRecordings)
+  ) {
     serial++;
+    player.value = "";
     byId("players").replaceChildren();
     byId("profile").replaceChildren(
       element("h2", "Spelarens scouting"),

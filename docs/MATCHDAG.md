@@ -13,7 +13,15 @@ Om fem spelare vann samma match räknas det som en vinst. Om dagens lagkamrater 
 - **Har spelat ihop** kräver minst två matcher i samma lag. Öppna rutan för att se upp till fyra par med länkar till matcherna.
 - **Du har mött** visas när Scout känner igen ditt inloggade Esplay-konto och hittar samma match med dig och en av dagens motståndare på motsatta sidor. Resultatet visas från ditt lags perspektiv.
 
+## Hämta underlag
+
+Välj **Hämta demos** när kartan är bestämd. Om flera spelare har samma senaste demo på kartan räcker en hämtning. Granska urvalet, låt Esplay-fliken vara öppen och bekräfta antalet matcher. Esplays kvoter och behörigheter gäller. En hämtning kan räknas även om analysen avbryts.
+
+Har du filen på datorn kan du använda **Demobibliotek → Välj demos**. Välj högst tio filer åt gången i formatet .dem, .zst eller .gz. Varje fil får vara högst 384 MB uppackad. Biblioteket rymmer 60 matcher. Öppna listan för att ta bort en match. Samma fil i komprimerad och uppackad form räknas en gång.
+
 ## När kartan är vald
+
+Webbläsaren använder spelets senast rapporterade områdesnamn vid mätpunkten. Det är en uppskattning av positionen. En spelare måste kunna kopplas till sitt Steam-ID för att få en rapport i lobbyn. Importdatum för en egen fil räknas inte som speldatum.
 
 Välj vilken sida du vill undersöka. **CT** gäller spelarnas försvarsrundor. Tidsvalet gäller positionen. Den första duellen räknar båda deltagarna, och tidig skada gäller alltid de första 20 sekunderna.
 
@@ -25,6 +33,6 @@ En position ska förekomma i mer än hälften av de uppmätta rundorna och ha et
 
 ## Nästa gång ni möts
 
-Klicka på tillägget i webbläsaren, välj spelare och skriv högst 280 tecken. Spara med knappen eller Ctrl+Enter. När samma Esplay-ID dyker upp i en annan lobby visas anteckningen när du öppnar tillägget. Under **Öppna scouting → Mina anteckningar** kan du söka, redigera och radera.
+Klicka på tillägget i webbläsaren, välj spelare och skriv högst 280 tecken. Spara med knappen eller Ctrl+Enter. När samma Esplay-ID dyker upp i en annan lobby visas anteckningen när du öppnar tillägget. Under **Demobibliotek → Mina anteckningar** kan du söka, redigera och radera.
 
 Anteckningar sparas i tilläggets lokala lagring i den här webbläsarprofilen. De följer inte med i delade texter eller skickas till Esplay eller Scouts server. Om tillägget avinstalleras kan de försvinna.

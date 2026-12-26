@@ -76,7 +76,7 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
     await page.evaluate(() => (window as any).saved.scoutOnboardingComplete),
   ).toBe(true);
   await page
-    .getByText("Avancerat: delning från lokal analystjänst", { exact: true })
+    .getByText("Avancerat · delning från lokal analystjänst", { exact: true })
     .click();
   await page.locator("#share").check();
   await page.getByRole("button", { name: "Spara och kom igång" }).click();
@@ -86,6 +86,8 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
     token: "synthetic-reader-token-for-test",
     scope: "write",
   };
+  await page.getByText("Befintlig molnanslutning").click();
+  await page.getByText("Jag har en äldre anslutningsfil").click();
   await page.getByLabel("Personlig anslutningsfil").setInputFiles({
     name: "connection.json",
     mimeType: "application/json",
@@ -128,7 +130,7 @@ test("installationsguiden kan slutföras utan tio demos och kräver aktivt samty
   ).toBe(connection.token);
 });
 
-test("aktiveringskod ersätter filimport och central analys kräver eget aktivt samtycke", async ({
+test("Scout startar utan kod och central analys kräver eget aktivt samtycke", async ({
   page,
 }) => {
   const origin = "https://esplay-scout-shared.seeberghampus.workers.dev";
@@ -143,19 +145,10 @@ test("aktiveringskod ersätter filimport och central analys kräver eget aktivt 
   await page.route("http://127.0.0.1:8000/api/**", (r) =>
     r.abort("connectionrefused"),
   );
-  let nonce = "";
+  let activationCalls = 0;
   await page.route(origin + "/v1/access/redeem", async (r) => {
-    const data = r.request().postDataJSON();
-    expect(data.code).toBe("A1".repeat(16));
-    expect(data.nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    if (nonce) expect(data.nonce).toBe(nonce);
-    nonce = data.nonce;
-    await r.fulfill({
-      json: {
-        scope: "read",
-        token: "synthetic-personal-reader-token-for-test",
-      },
-    });
+    activationCalls++;
+    await r.abort();
   });
   await page.evaluate(() => {
     const w = window as any;
@@ -173,15 +166,14 @@ test("aktiveringskod ersätter filimport och central analys kräver eget aktivt 
     content: await readFile("extension/dist/onboarding.js", "utf8"),
   });
   await expect(page.locator("#central-consent")).not.toBeChecked();
-  await page.getByLabel("Aktiveringskod").fill("A1A1-".repeat(7) + "A1A1");
-  await page.getByRole("button", { name: "Aktivera", exact: true }).click();
-  await expect(page.locator("#cloud-state")).toContainText(
-    "Scout är aktiverat",
-  );
-  await expect(page.getByLabel("Aktiveringskod")).toHaveValue("");
-  expect(
-    await page.evaluate(() => (window as any).saved.scoutCloudConnection.scope),
-  ).toBe("read");
+  await expect(page.getByLabel("Aktiveringskod")).toHaveCount(0);
+  await expect(
+    page.getByText("Demobibliotek", { exact: true }),
+  ).toHaveAttribute("href", "dashboard.html");
+  expect(activationCalls).toBe(0);
+  await page
+    .getByText("Central demoanalys för befintliga anslutningar")
+    .click();
   await page.getByRole("button", { name: "Spara och kom igång" }).click();
   expect(
     await page.evaluate(() => (window as any).saved.scoutCentralConsent),

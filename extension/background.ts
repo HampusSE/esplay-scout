@@ -1,3 +1,4 @@
+import { library, localPlayers, browserReport } from "./browser-book";
 import mapRegistry from "../cloud/maps.json";
 import { cloudConnection, cloudRead, clearCloudCache } from "./cloud-client";
 import {
@@ -14,6 +15,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.type === "maps") {
     reply({ ok: true, data: mapRegistry });
     return;
+  }
+  if (
+    message?.type === "teamLibrary" &&
+    sender.tab?.id &&
+    /^https:\/\/esplay\.com\/m\/[\w-]+/.test(sender.url || "") &&
+    [1, 2].includes(message.team) &&
+    /^[\w-]{1,64}$/.test(message.match)
+  ) {
+    const target = new URL(chrome.runtime.getURL("dashboard.html"));
+    target.hash = [String(tab), message.team, message.match].join("/");
+    chrome.tabs.create({ url: target.href }).then(
+      () => reply({ ok: true }),
+      () => reply({ ok: false }),
+    );
+    return true;
   }
   if (message?.type === "dashboard") {
     void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
@@ -38,6 +54,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         ok: true,
         data: {
           cloud,
+          browser: true,
           local,
           central,
           centralConsent: consent.scoutCentralConsent === CENTRAL_CONSENT,
@@ -68,6 +85,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return true;
   }
   if (message?.type === "clearScoutCache") {
+    localUnavailableUntil = 0;
     clearCloudCache();
     reply({ ok: true });
     return;
@@ -144,17 +162,29 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   requests.set(tab, group);
   const timeout = setTimeout(() => controller.abort(), 7000);
   (async () => {
+    if (message.type === "scout") {
+      const own = browserReport(
+        await library(),
+        message.player_id,
+        message.map,
+        message.side === "t" ? "t" : "ct",
+      );
+      if (own) return own;
+    }
     const configured = !!(await cloudConnection());
     const readable = ["maps", "scout", "identities", "playerList"].includes(
       message.type,
     );
-    if (
-      !mutation &&
-      readable &&
-      Date.now() < localUnavailableUntil &&
-      configured
-    )
-      return cloudRead(message);
+    const fallback = async () => {
+      if (configured) return cloudRead(message);
+      if (message.type === "playerList")
+        return { players: localPlayers(await library()), next_cursor: null };
+      if (message.type === "scout")
+        return { status: "empty_library", text: "Ingen sparad demo på kartan" };
+      throw Error("Ingen lokal anslutning");
+    };
+    if (!mutation && readable && Date.now() < localUnavailableUntil)
+      return fallback();
     try {
       if (mutation && !localToken) {
         const session = await fetch(base + "/extension/session", {
@@ -166,8 +196,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       }
       const response = await fetch(base + path, {
         credentials: "omit",
-        signal:
-          configured && readable ? AbortSignal.timeout(800) : controller.signal,
+        signal: readable
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(800)])
+          : controller.signal,
         method: mutation ? "POST" : "GET",
         headers: mutation
           ? { "Content-Type": "application/json", "X-Scout-Token": localToken! }
@@ -200,10 +231,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       }
       return value;
     } catch (error) {
-      if (!readable || mutation || !configured || controller.signal.aborted)
-        throw error;
+      if (!readable || mutation || controller.signal.aborted) throw error;
       localUnavailableUntil = Date.now() + 15000;
-      return cloudRead(message);
+      return fallback();
     }
   })()
     .then((data) => {
@@ -221,7 +251,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
           ? "Analystjänsten kunde inte slutföra begäran. Kontrollera anslutningen och analyskön i dashboarden."
           : (await cloudConnection())
             ? "Molnåtkomsten kunde inte användas. Kontrollera din anslutning i Scout-dashboarden."
-            : "Anslut Scout i dashboarden för att se scouting.",
+            : "Kunde inte läsa biblioteket. Öppna Scout igen.",
       }),
     )
     .finally(() => {

@@ -104,6 +104,7 @@ export class TeamDemos {
     if (context !== this.context) {
       this.task?.abort();
       this.task = undefined;
+      this.clearPlans();
       this.status.clear();
       this.disconnected = false;
       this.context = context;
@@ -142,7 +143,9 @@ export class TeamDemos {
       const note = element("small");
       note.setAttribute("role", "status");
       note.setAttribute("aria-live", "polite");
-      button.onclick = () => void this.run(team);
+      button.onclick = (event) => {
+        if (event.isTrusted) void this.run(team);
+      };
       const view = element("button", "Översikt");
       view.type = "button";
       view.setAttribute(
@@ -170,7 +173,7 @@ export class TeamDemos {
         !!this.task ||
         !this.meta.users.some((u) => u.team === team);
       ui.button.title = this.map
-        ? `En senaste tillgänglig ${this.mapName}-demo per spelare. Esplays åtkomst och kvoter gäller. Kräver analystjänst.`
+        ? `En tillgänglig ${this.mapName}-demo per spelare. Esplays åtkomst och kvoter gäller.`
         : "Inväntar kartval";
       const text =
         this.status.get(team) ||
@@ -178,14 +181,163 @@ export class TeamDemos {
       if (ui.note.textContent !== text) ui.note.textContent = text;
     }
   }
+  private async findDemos(
+    team: number,
+    signal: AbortSignal,
+    check: () => void,
+    say: (text: string) => void,
+  ) {
+    const mapId = this.meta.map_id,
+      currentMatch = this.currentMatch;
+    const people = [
+      ...new Map(
+        this.meta.users
+          .filter((u) => u.team === team && Number.isSafeInteger(u.id))
+          .map((u) => [u.id, u]),
+      ).values(),
+    ].slice(0, 5);
+    let unavailable = 0;
+    const selected = new Map<string, Link[]>();
+    for (const [index, user] of people.entries()) {
+      say(`Söker ${this.mapName}-matcher: ${index + 1}/${people.length}`);
+      const profile = await esplay(
+        "profile/get?" +
+          new URLSearchParams({
+            id: String(user.id),
+            steam: "1",
+            game_id: "1",
+          }),
+        signal,
+      );
+      check();
+      if (
+        profile.id !== user.id ||
+        typeof profile.username !== "string" ||
+        !profile.username
+      )
+        throw Error("Esplays profil kunde inte verifieras");
+      const player_id = steam64(profile.steamid);
+      const history = await esplay(
+        "profile/matches/list?" +
+          new URLSearchParams({
+            id: String(user.id),
+            map_id: String(mapId),
+            limit: "10",
+            max_timestamp: "0",
+            flags: "0",
+          }),
+        signal,
+      );
+      check();
+      if (!Array.isArray(history))
+        throw Error("Esplays matchhistorik kunde inte läsas");
+      const latest = history.find(
+        (row) =>
+          matchId.test(row.id) &&
+          row.id !== currentMatch &&
+          row.map_id === mapId &&
+          Number.isSafeInteger(row.flags) &&
+          (BigInt(row.flags) & 128n) !== 0n,
+      );
+      if (!latest) {
+        unavailable++;
+        continue;
+      }
+      const links = selected.get(latest.id) || [];
+      links.push({
+        esplay_id: String(user.id),
+        player_id,
+        source_url:
+          "https://esplay.com/u/" + encodeURIComponent(profile.username),
+      });
+      selected.set(latest.id, links);
+    }
+    return { selected, unavailable };
+  }
+
+  private plans = new Map<
+    number,
+    {
+      controller: AbortController;
+      ids: Set<string>;
+      context: string;
+    }
+  >();
+  private clearPlans() {
+    for (const plan of this.plans.values()) plan.controller.abort();
+    this.plans.clear();
+  }
+  async browser(message: {
+    type: string;
+    match: string;
+    team: number;
+    id?: string;
+  }) {
+    if (
+      !this.map ||
+      this.currentMatch !== message.match ||
+      ![1, 2].includes(message.team)
+    )
+      throw Error("Lobbyn har ändrats.");
+    if (message.type === "browserPlan") {
+      this.plans.get(message.team)?.controller.abort();
+      const plan = {
+        controller: new AbortController(),
+        ids: new Set<string>(),
+        context: this.context,
+      };
+      this.plans.set(message.team, plan);
+      const check = () => {
+        if (
+          this.plans.get(message.team) !== plan ||
+          plan.context !== this.context ||
+          plan.controller.signal.aborted
+        )
+          throw Error("Kartvalet har ändrats.");
+      };
+      const { selected, unavailable } = await this.findDemos(
+        message.team,
+        plan.controller.signal,
+        check,
+        () => {},
+      );
+      check();
+      const items = Array.from(selected, ([id, links]) => ({
+        id,
+        players: links.map((link) => ({
+          steam: link.player_id,
+          name:
+            this.meta.users.find((u) => String(u.id) === link.esplay_id)
+              ?.username || "Spelare",
+        })),
+      }));
+      plan.ids = new Set(selected.keys());
+      return { map: this.map, name: this.mapName, items, unavailable };
+    }
+    const plan = this.plans.get(message.team);
+    if (
+      !message.id ||
+      !plan ||
+      plan.context !== this.context ||
+      !plan.ids.delete(message.id)
+    )
+      throw Error("Öppna lagets demolista igen.");
+    const url = await esplay(
+      "match/demo/download",
+      plan.controller.signal,
+      new URLSearchParams({ id: message.id }),
+    );
+    if (this.plans.get(message.team) !== plan || typeof url !== "string")
+      throw Error("Demolänken saknas.");
+    return { url };
+  }
+
   private async run(team: number) {
     if (this.task || !this.map) return;
     const task = new AbortController();
     this.task = task;
     const context = this.context,
       map = this.map,
-      mapId = this.meta.map_id,
-      currentMatch = this.currentMatch,
       path = location.pathname;
     const check = () => {
       if (
@@ -200,14 +352,6 @@ export class TeamDemos {
       this.status.set(team, text);
       this.render();
     };
-    const people = [
-      ...new Map(
-        this.meta.users
-          .filter((u) => u.team === team && Number.isSafeInteger(u.id))
-          .map((u) => [u.id, u]),
-      ).values(),
-    ].slice(0, 5);
-    let unavailable = 0;
     let central = false;
     const send = <T>(message: Record<string, unknown>) =>
       this.send<T>({
@@ -220,11 +364,23 @@ export class TeamDemos {
         local: boolean;
         central?: boolean;
         centralConsent?: boolean;
+        browser?: boolean;
       }>({
         type: "connectionStatus",
       });
       check();
       central = connection.central === true;
+      if (
+        connection.browser &&
+        !connection.local &&
+        (!central || !connection.centralConsent)
+      ) {
+        await send({ type: "teamLibrary", team, match: this.currentMatch });
+        say("Välj matcher i demobiblioteket.");
+        return;
+      }
+      if (connection.browser && connection.local && !connection.centralConsent)
+        central = false;
       if (central && !connection.centralConsent)
         throw Error(
           "Godkänn central demoanalys under Scout → Profil och delning först.",
@@ -239,61 +395,12 @@ export class TeamDemos {
       check();
       if (state.options.paused)
         throw Error("Analyskön är pausad. Återuppta den i dashboarden.");
-      const selected = new Map<string, Link[]>();
-      for (const [index, user] of people.entries()) {
-        say(`Söker ${this.mapName}-matcher: ${index + 1}/${people.length}`);
-        const profile = await esplay(
-          "profile/get?" +
-            new URLSearchParams({
-              id: String(user.id),
-              steam: "1",
-              game_id: "1",
-            }),
-          task.signal,
-        );
-        check();
-        if (
-          profile.id !== user.id ||
-          typeof profile.username !== "string" ||
-          !profile.username
-        )
-          throw Error("Esplays profil kunde inte verifieras");
-        const player_id = steam64(profile.steamid);
-        const history = await esplay(
-          "profile/matches/list?" +
-            new URLSearchParams({
-              id: String(user.id),
-              map_id: String(mapId),
-              limit: "10",
-              max_timestamp: "0",
-              flags: "0",
-            }),
-          task.signal,
-        );
-        check();
-        if (!Array.isArray(history))
-          throw Error("Esplays matchhistorik kunde inte läsas");
-        const latest = history.find(
-          (row) =>
-            matchId.test(row.id) &&
-            row.id !== currentMatch &&
-            row.map_id === mapId &&
-            Number.isSafeInteger(row.flags) &&
-            (BigInt(row.flags) & 128n) !== 0n,
-        );
-        if (!latest) {
-          unavailable++;
-          continue;
-        }
-        const links = selected.get(latest.id) || [];
-        links.push({
-          esplay_id: String(user.id),
-          player_id,
-          source_url:
-            "https://esplay.com/u/" + encodeURIComponent(profile.username),
-        });
-        selected.set(latest.id, links);
-      }
+      const { selected, unavailable } = await this.findDemos(
+        team,
+        task.signal,
+        check,
+        say,
+      );
       const jobs = new Set<string>();
       let reused = 0,
         downloaded = 0;
@@ -410,6 +517,7 @@ export class TeamDemos {
     }
   }
   clear() {
+    this.clearPlans();
     this.task?.abort();
     this.task = undefined;
     this.context = "";

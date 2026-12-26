@@ -573,3 +573,22 @@
     padding-block: 7px;
   }
 }
+
+.individual {
+  margin: 8px 0 12px;
+  border-block: 1px solid #ffffff0f;
+}
+.individual > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 86px;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 0;
+  color: #d4d7de;
+}
+.individual > div > :nth-child(2) {
+  text-align: center;
+}
+.individual > div > :last-child {
+  text-align: right;
+}

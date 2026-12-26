@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, copyFile, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdir, copyFile, rm } from "node:fs/promises";
 import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -25,6 +25,13 @@ await build({
   target: "chrome120",
   loader: { ".css": "text" },
 });
+await build({
+  entryPoints: ["extension/demo-worker.ts"],
+  outdir,
+  bundle: true,
+  format: "esm",
+  target: "chrome120",
+});
 for (const file of [
   "manifest.json",
   "popup.html",
@@ -43,3 +50,23 @@ for (const size of [16, 32, 48, 128])
     `extension/icons/icon${size}.png`,
     `${outdir}/icons/icon${size}.png`,
   );
+
+const notices = [
+  "cs2parser 3.1.1 | Hubert Walczak | MPL 2.0",
+  "Unmodified source: https://github.com/osztenkurden/cs2parser/tree/f0b1934dbff28b5c972f714ce6064b3af595e143",
+  "Packaged source: https://registry.npmjs.org/cs2parser/-/cs2parser-3.1.1.tgz",
+  await readFile("node_modules/cs2parser/LICENSE", "utf8"),
+  await readFile("node_modules/cs2parser/ACKNOWLEDGEMENTS", "utf8"),
+  "@bufbuild/protobuf | Copyright 2021-2026 Buf Technologies, Inc. | Apache 2.0 and BSD-3-Clause",
+  "https://github.com/bufbuild/protobuf-es",
+  await readFile("extension/licenses/Apache-2.0.txt", "utf8"),
+  (
+    await readFile(
+      "node_modules/@bufbuild/protobuf/dist/esm/wire/varint.js",
+      "utf8",
+    )
+  ).split("/**")[0],
+  "fzstd | https://github.com/101arrowz/fzstd",
+  await readFile("node_modules/fzstd/LICENSE", "utf8"),
+];
+await writeFile(outdir + "/THIRD-PARTY.txt", notices.join("\n\n"));

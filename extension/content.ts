@@ -35,7 +35,7 @@ const brief = new MatchBrief({
     if (report) detail(report, currentMap, user.username);
   },
   settings: openSettings,
-  connect: () => void send({ type: "onboarding" }).catch(() => {}),
+  connect: () => void send({ type: "dashboard" }).catch(() => {}),
 });
 let currentMap: string | undefined;
 let activeRoster = "";
@@ -372,6 +372,7 @@ function place(
   );
   if (
     (multiple && result.status === "connection_required") ||
+    result.status === "empty_library" ||
     (!settings.insufficient &&
       !["ready", "single_match"].includes(result.status))
   ) {
@@ -795,7 +796,7 @@ async function refresh(force = false) {
                 : login
                   ? {
                       status: "connection_required",
-                      text: "Anslut Scout för scouting",
+                      text: "Öppna demobiblioteket",
                     }
                   : { status: "offline", text: "Scoutingdatabasen är offline" };
             }
@@ -920,6 +921,22 @@ function stopLobby() {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  if (message?.type === "browserPlan" || message?.type === "browserLink") {
+    if (
+      !settings.enabled ||
+      message.match !== matchId() ||
+      location.pathname !== currentPath
+    ) {
+      reply({ error: "Lobbyn är inte längre öppen." });
+      return;
+    }
+    void teamDemos.browser(message).then(reply, (e) =>
+      reply({
+        error: e instanceof Error ? e.message : "Matchen kunde inte läsas.",
+      }),
+    );
+    return true;
+  }
   if (message?.type === "inspect") reply(inspect());
   if (message?.type === "matchSummary")
     reply({
@@ -1006,8 +1023,24 @@ window.addEventListener("pageshow", (event) => {
 chrome.storage?.onChanged.addListener((changes, area) => {
   if (
     area === "local" &&
-    (changes.esplayScoutSettings || changes.scoutCloudConnection)
+    (changes.esplayScoutSettings ||
+      changes.scoutCloudConnection ||
+      changes.scoutRecordings)
   ) {
+    if (
+      changes.scoutRecordings &&
+      !changes.esplayScoutSettings &&
+      !changes.scoutCloudConnection
+    ) {
+      generation++;
+      cache.clear();
+      inflight.clear();
+      disconnectedUntil = 0;
+      clearRows();
+      root?.querySelector("#esplay-scout-detail")?.remove();
+      schedule();
+      return;
+    }
     if (changes.esplayScoutSettings)
       settings = normalize(changes.esplayScoutSettings.newValue);
     disconnectedUntil = 0;

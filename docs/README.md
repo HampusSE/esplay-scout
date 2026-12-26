@@ -2,6 +2,8 @@
 
 `extension/` is the browser extension, `web/` the React dashboard, and `backend/` the Python demo analyzer. `cloud/` contains the optional shared API.
 
+For the browser extension alone use Node 22, `npm ci` and `npm run build`. Load `extension/dist` in Chromium. The optional Python backend needs Python 3.12 and `pip install -r requirements-dev.txt`. Run `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000` from the repository root for the local dashboard.
+
 ## Checks
 
 ```powershell
@@ -17,6 +19,8 @@ npm run test:e2e
 Keep the local backend running for browser tests. CI starts it automatically and uses synthetic data. Tests needing your own demo or map assets use `SCOUT_TEST_DEMO` and `SCOUT_LOCAL_MAP_TESTS`.
 
 The extension ZIP and checksum are written to `release/`. Run `node scripts/capture-store-assets.mjs` to generate demo screenshots.
+
+Run `node tests/browser-import.mjs` with `SCOUT_TEST_DEMO` pointing to a completed 5v5 Mirage demo. Optionally point `SCOUT_TEST_COMPRESSED` to a Zstandard copy of the same recording and `SCOUT_EXTENSION` to an unpacked release. This test uses a real extension in a disposable profile. It intercepts Esplay, the demo host and the browser permission response. It spends no download quota.
 
 ## More details
 

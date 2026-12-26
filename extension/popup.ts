@@ -64,7 +64,7 @@ async function ready() {
         "Hämtar rapporter för " + side.value.toUpperCase() + "…";
     else if (match.needsConnection && !match.reports)
       info.textContent =
-        "Matchhistorik fungerar utan kod. Anslut Scout för att läsa demorapporter.";
+        "Jämför kartor eller välj Hämta demos vid laget för att analysera rundor i webbläsaren.";
     else if (match.offline && !match.reports)
       info.textContent = "Scoutingdatabasen är offline.";
     else

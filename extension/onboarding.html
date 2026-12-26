@@ -10,46 +10,38 @@
   <body>
     <main>
       <p class="eyebrow">Esplay Scout</p>
-      <h1>Kom igång med Scout</h1>
+      <h1>Redo för nästa match</h1>
       <p>
-        Öppna
-        <a
-          href="https://esplay.com/cs2"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Esplay</a
-        >
-        och välj <strong>Översikt</strong> vid ett lag. Under kartvalet kan du
-        hämta spelarnas matchhistorik och se vilka som spelat ihop. Du behöver
-        ingen kod för att börja.
+        Öppna en match på Esplay. Välj <strong>Översikt</strong> vid ett lag för
+        att jämföra kartor och se vilka ni mött tidigare. Klicka på tillägget
+        för att skriva en privat spelaranteckning.
       </p>
-      <p class="muted">
-        Klicka på tillägget för att skriva en anteckning om en spelare. Den
-        visas nästa gång ni hamnar i samma lobby och sparas bara i den här
-        webbläsaren.
-      </p>
-      <p class="muted">Scout är fristående från Esplay.</p>
       <section class="panel">
-        <h2>Aktivera Scout</h2>
+        <h2>Se hur rundorna börjar</h2>
         <p>
-          Ange din personliga inbjudningskod. Du behöver inte installera Python
-          eller en lokal server för delad scouting och tillgänglig central
-          analys.
+          Välj <strong>Hämta demos</strong> vid laget. Granska matcherna innan
+          du hämtar dem. Esplay styr åtkomst och kvoter. Du kan också välja egna
+          filer i biblioteket.
         </p>
-        <label for="activation-code">Aktiveringskod</label>
-        <input
-          id="activation-code"
-          class="field"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-        />
-        <button id="activate" class="button button-primary">Aktivera</button>
         <p>
-          <a href="dashboard.html">Öppna dashboarden</a> för att kontrollera din
-          molnanslutning.
+          Scout analyserar i webbläsaren och sparar resultaten på den här
+          enheten. Demofilerna skickas inte vidare.
         </p>
+        <div class="actions">
+          <a
+            class="button button-primary"
+            href="https://esplay.com/cs2"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Öppna Esplay</a
+          >
+          <a class="button button-secondary" href="dashboard.html"
+            >Demobibliotek</a
+          >
+        </div>
+      </section>
+      <details class="panel">
+        <summary>Befintlig molnanslutning</summary>
         <details>
           <summary>Jag har en äldre anslutningsfil</summary>
           <p>
@@ -65,7 +57,7 @@
           />
         </details>
         <p id="cloud-state" role="status"></p>
-      </section>
+      </details>
       <details class="panel">
         <summary>Valfri profilinställning</summary>
         <label for="self">Ditt SteamID64 eller din Steam-profillänk</label
@@ -82,8 +74,8 @@
           frivilligt. Anpassade Steam-länkar med /id/ stöds inte här.
         </p>
       </details>
-      <section class="panel">
-        <h2>Nya matchanalyser</h2>
+      <details class="panel">
+        <summary>Separat analystjänst</summary>
         <p>
           I matchlobbyn kan du välja ”Hämta demos” vid ett lag. Scout söker en
           senaste tillgänglig demo per spelare på den valda kartan, inom ditt
@@ -106,10 +98,10 @@
             Köa valda filer
           </button>
         </details>
-      </section>
+      </details>
 
-      <section class="panel">
-        <h2>Central demoanalys</h2>
+      <details class="panel">
+        <summary>Central demoanalys för befintliga anslutningar</summary>
         <p>
           Med ditt godkännande kan lagknappen skicka en tillfällig, behörig
           demolänk till Scouts analystjänst. Tjänsten laddar ner och analyserar
@@ -129,9 +121,9 @@
           och spara för att stoppa nya beställningar; redan mottagna jobb kan
           slutföras.
         </p>
-      </section>
+      </details>
       <details class="panel">
-        <summary>Avancerat: delning från lokal analystjänst</summary>
+        <summary>Avancerat · delning från lokal analystjänst</summary>
         <p>
           Delning är frivillig. Om en godkänd central tjänst är ansluten kan
           analyser från både tidigare och nya importer bidra. Endast spelarnas
@@ -164,7 +156,7 @@
       </div>
       <p>
         <a
-          href="https://esplay-scout-shared.seeberghampus.workers.dev/privacy"
+          href="https://github.com/HampusSE/esplay-scout/blob/main/docs/PRIVACY.md"
           target="_blank"
           rel="noopener"
           >Integritet och matchdata</a

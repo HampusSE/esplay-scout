@@ -10,6 +10,8 @@ build = root / "extension" / "dist"
 manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
 allowed = [
     "LICENSE",
+    "THIRD-PARTY.txt",
+    "demo-worker.js",
     "manifest.json",
     "background.js",
     "content.js",

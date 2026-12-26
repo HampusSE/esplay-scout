@@ -13,31 +13,63 @@
         <img src="icons/icon48.png" width="48" height="48" alt="" />
         <div>
           <h1>Scout för Esplay</h1>
-          <p class="muted">Anteckningar och demorapporter</p>
+          <p class="muted">Demobibliotek</p>
         </div>
         <button id="setup" class="button button-secondary">
-          Profil och delning
+          Inställningar
         </button>
       </header>
-      <p id="status" role="status">Kontrollerar anslutningen…</p>
-      <details class="panel" id="notebook"></details>
-      <section class="panel" id="connect">
-        <h2>Anslut till molndatabasen</h2>
-        <p>
-          Öppna Profil och delning ovan för att aktivera med en personlig kod.
-          Dashboarden och sparad scouting fungerar utan lokal analystjänst. Har
-          du en äldre anslutningsfil kan du importera den här.
+      <section id="team-plan" class="panel" hidden>
+        <h2 id="team-title">Lagets senaste matcher</h2>
+        <p id="team-status" role="status">
+          Söker tillgängliga demos på den valda kartan…
         </p>
-        <label for="connection-file">Personlig anslutningsfil</label
-        ><input id="connection-file" type="file" accept=".json" />
-        <p>
-          Behöver du pilotåtkomst?
-          <a href="mailto:seeberghampus@gmail.com">Kontakta Seeberg</a>. Din
-          åtkomstnyckel ska inte delas.
-        </p>
+        <div id="team-list"></div>
+        <button id="fetch-team" class="button button-primary" hidden>
+          Hämta valda demos
+        </button>
       </section>
-      <section class="panel">
+      <section class="panel" id="browser-import">
+        <div class="import-head">
+          <div>
+            <h2>Analysera på den här enheten</h2>
+            <p>
+              Välj upp till tio CS2-demos. Scout sparar bara spelarnas resultat
+              och områden i din webbläsarprofil.
+            </p>
+          </div>
+          <label class="button button-primary"
+            >Välj demos<input
+              id="browser-files"
+              type="file"
+              multiple
+              accept=".dem,.zst,.gz,.zstd"
+          /></label>
+        </div>
+        <div class="reading">
+          <span id="import-status" role="status"
+            >.dem, .zst eller .gz · Högst 384 MB per uppackad fil</span
+          >
+          <button
+            type="button"
+            class="button button-secondary"
+            id="cancel"
+            hidden
+          >
+            Avbryt
+          </button>
+        </div>
+        <progress id="reading" max="100" hidden></progress>
+        <details>
+          <summary id="saved-count">Sparade matcher</summary>
+          <div id="recordings"></div>
+        </details>
+      </section>
+      <details class="panel" id="notebook"></details>
+      <p id="status" role="status">Läser biblioteket…</p>
+      <section class="panel" id="roster">
         <h2>Spelare</h2>
+
         <p class="muted">
           Filtrera listan på namn eller sök direkt med SteamID64 eller
           esplay:ID.
@@ -73,19 +105,27 @@
         <p>Välj en spelare och karta för att se tillgängligt underlag.</p>
       </section>
       <footer>
-        <section class="panel" id="analysis">
+        <section class="panel" id="analysis" hidden>
           <h2>Central analyskö</h2>
           <p id="analysis-status" role="status">Kontrollerar analystjänsten…</p>
           <ul id="analysis-jobs"></ul>
         </section>
         <p>Fristående projekt. Inte skapat av eller anslutet till Esplay.</p>
-        <p>
-          Manuell filimport är ett avancerat alternativ som kräver lokal
-          analystjänst.
-          <button id="local" class="button button-ghost">
-            Öppna lokal demoimport
-          </button>
-        </p>
+        <details id="connect">
+          <summary>Externa anslutningar</summary>
+          <p>
+            Om du har en äldre anslutningsfil kan du importera den här.
+            Personliga filer ska aldrig delas.
+          </p>
+          <label for="connection-file">Personlig anslutningsfil</label>
+          <input id="connection-file" type="file" accept=".json" />
+          <p>
+            Du kan också köra den separata analystjänsten på datorn.
+            <button id="local" class="button button-ghost">
+              Öppna lokal demoimport
+            </button>
+          </p>
+        </details>
       </footer>
     </main>
     <script src="dashboard.js"></script>

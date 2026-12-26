@@ -13,7 +13,7 @@ test('tilläggets dashboardknapp med simulerat Chrome-API',async({page})=>{
  await page.setContent(await readFile('extension/popup.html','utf8'));
  await page.evaluate(()=>{(window as any).chrome={runtime:{getURL:(path:string)=>"chrome-extension://synthetic/"+path},tabs:{query:async()=>[],create:(options:any)=>{(window as any).openedUrl=options.url;}}};});
  await page.addScriptTag({content:await readFile('extension/dist/popup.js','utf8')});
- await page.getByRole('button',{name:'Öppna scouting'}).click();
+ await page.getByRole('button',{name:'Demobibliotek'}).click();
  expect(await page.evaluate(()=>(window as any).openedUrl)).toBe('chrome-extension://synthetic/dashboard.html');
 });
 

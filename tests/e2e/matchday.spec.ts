@@ -21,7 +21,16 @@ function results(id: number) {
     team = 1,
     score_1 = 13,
     score_2 = 7,
-  ) => ({ id, map_id, team, score_1, score_2 });
+  ) => ({
+    id,
+    map_id,
+    team,
+    score_1,
+    score_2,
+    kills: 18,
+    deaths: 12,
+    assists: 3,
+  });
   const base = [
     game("same" + (id < 15 ? "A" : "B"), 5),
     game("Solo" + id, 4, (id % 2) + 1),
@@ -44,7 +53,7 @@ function results(id: number) {
       game("duo", 5, 2),
       game("vs", 5, id === 15 ? 1 : 2),
     );
-  else if (id > 16) base.push(game("soloN" + id, 5, 1));
+  else if (id > 16) base.push({ ...game("soloN" + id, 5, 1), kills: 12 });
   return [
     ...base,
     game("acting", 5),
@@ -231,6 +240,18 @@ test("veto räknar unika matcher, kända par och kartor utan dubbelräkning", as
   await expect(p.locator(".pairs")).toContainText("2 matcher ihop");
   await mirage.locator("summary").click();
   await expect(mirage.locator("a")).toHaveCount(6);
+  await expect(
+    mirage
+      .locator(".individual")
+      .last()
+      .getByText("36 / 24 / 6", { exact: true }),
+  ).toHaveCount(2);
+  await expect(
+    mirage
+      .locator(".individual")
+      .last()
+      .getByText("30 / 24 / 6", { exact: true }),
+  ).toHaveCount(3);
   await expect(mirage.locator('a[href="/m/vs"]')).toHaveCount(0);
   await expect(mirage.locator('a[href="/m/duo"]')).toContainText("7–13");
   await page.setViewportSize({ width: 360, height: 740 });
@@ -285,7 +306,7 @@ test("historik fungerar utan Scout-kod eller lokal analys", async ({
   expect(await page.evaluate(() => (window as any).lookups)).toBe(calls);
   await f.panel.getByText("Rundstart", { exact: true }).click();
   await expect(
-    f.panel.getByText("Anslut Scout", { exact: true }),
+    f.panel.getByText("Öppna demobibliotek", { exact: true }),
   ).toBeVisible();
 });
 test("historikanrop respekterar Esplays anropsgräns", async ({ page }) => {

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Scout för Esplay",
-  "version": "0.9.0",
-  "description": "Jämför kartor, se vilka som spelat ihop och skriv egna anteckningar i Esplays CS2-lobby. Fristående från Esplay.",
+  "version": "1.0.0",
+  "description": "Jämför kartor, se tidigare möten och analysera CS2-demos i webbläsaren. Fristående tillägg för Esplay.",
   "permissions": [
     "activeTab",
     "storage"
@@ -35,7 +35,7 @@
       "run_at": "document_idle"
     }
   ],
-  "homepage_url": "https://esplay-scout-shared.seeberghampus.workers.dev/",
+  "homepage_url": "https://github.com/HampusSE/esplay-scout",
   "minimum_chrome_version": "120",
   "icons": {
     "16": "icons/icon16.png",
@@ -44,6 +44,9 @@
     "128": "icons/icon128.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none';"
-  }
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none';"
+  },
+  "optional_host_permissions": [
+    "https://s3.eu-central-1.wasabisys.com/*"
+  ]
 }

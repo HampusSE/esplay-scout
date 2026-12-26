@@ -130,7 +130,7 @@ test("tillägget samlar lobbyuppslag och läser molnet när lokal analys saknas"
   expect(calls).toBe(2);
 });
 
-test("ny butikinstallation visar anslutningsbehov och återhämtar lobbyn utan omladdning", async ({
+test("ny butikinstallation har inget kodkrav och kan läsa en tidigare anslutning utan omladdning", async ({
   page,
 }) => {
   const url = "https://esplay.com/m/scout-no-local",
@@ -191,9 +191,8 @@ test("ny butikinstallation visar anslutningsbehov och återhämtar lobbyn utan o
   await page.addScriptTag({
     content: await readFile("extension/dist/content.js", "utf8"),
   });
-  await expect(page.locator(".esplay-scout-inline")).toContainText(
-    "Anslut Scout",
-  );
+  await expect(page.locator("#esplay-scout-root")).toHaveCount(1);
+  await expect(page.locator(".esplay-scout-inline")).toHaveCount(0);
   await page.evaluate((origin) => {
     const w = window as any,
       c = {

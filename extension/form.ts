@@ -74,7 +74,12 @@ function matchLink(id: string, title: string) {
   link.rel = "noopener noreferrer";
   return link;
 }
-function mapRow(choice: MapChoice, teams: TeamHistory[], room: Room) {
+function mapRow(
+  choice: MapChoice,
+  teams: TeamHistory[],
+  room: Room,
+  history: LobbyHistory,
+) {
   const row = element("details");
   row.dataset.map = String(choice.id);
   if (choice.banned) row.className = "banned";
@@ -95,6 +100,37 @@ function mapRow(choice: MapChoice, teams: TeamHistory[], room: Room) {
     const matches = team.maps.get(choice.id)?.matches;
     if (!matches?.length)
       column.append(element("small", "Inga resultat på kartan"));
+    const ids = new Set(matches?.map((g) => g.id));
+    const form = element("div");
+    form.className = "individual";
+    for (const user of room.users.filter((u) => u.team === team.team)) {
+      const sample = (history.results.get(user.id) || []).filter(
+        (g) => ids.has(g.id) && g.stats,
+      );
+      if (!sample.length) continue;
+      const total = (key: "kills" | "deaths" | "assists") =>
+        sample.reduce((s, g) => s + g.stats![key], 0);
+      const row = element("div");
+      row.append(
+        element("span", user.username),
+        element("span", String(sample.length)),
+        element(
+          "strong",
+          [total("kills"), total("deaths"), total("assists")].join(" / "),
+        ),
+      );
+      form.append(row);
+    }
+    if (form.childElementCount) {
+      const label = element("div");
+      label.append(
+        element("small", "Spelare"),
+        element("small", "Matcher"),
+        element("small", "K / D / A"),
+      );
+      form.prepend(label);
+      column.append(form);
+    }
     for (const game of matches ?? [])
       column.append(
         matchLink(game.id, game.score + "  " + game.players.join(", ")),
@@ -333,7 +369,7 @@ export function matchForm(
       ),
     );
   table.append(header);
-  for (const choice of pool) table.append(mapRow(choice, teams, room));
+  for (const choice of pool) table.append(mapRow(choice, teams, room, history));
   section.append(
     table,
     element(

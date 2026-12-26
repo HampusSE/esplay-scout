@@ -1,4 +1,4 @@
-import { importConnection, activateCode } from "./connection";
+import { importConnection } from "./connection";
 import { CENTRAL_CONSENT } from "./cloud-service";
 import { normalize, steamIdentity } from "./settings";
 const base = "http://127.0.0.1:8000/api";
@@ -45,7 +45,7 @@ void (async () => {
     "cloud-state",
     saved.scoutCloudConnection
       ? "En personlig molnanslutning finns sparad. Öppna dashboarden för att kontrollera åtkomsten."
-      : "Ange din personliga aktiveringskod ovan för att ansluta Scout.",
+      : "Du behöver ingen molnanslutning för att använda biblioteket.",
   );
   try {
     const s = await local<{ configured: boolean; consent: boolean }>(
@@ -145,30 +145,6 @@ document.getElementById("finish")!.addEventListener("click", async () => {
       "done",
       "Inställningarna är sparade. Öppna Esplay för att använda Scout. Lokal filimport är valfri.",
     );
-  }
-});
-
-document.getElementById("activate")!.addEventListener("click", async () => {
-  const button = document.getElementById("activate") as HTMLButtonElement;
-  button.disabled = true;
-  try {
-    await activateCode(
-      (document.getElementById("activation-code") as HTMLInputElement).value,
-    );
-    (document.getElementById("activation-code") as HTMLInputElement).value = "";
-    text(
-      "cloud-state",
-      "Scout är aktiverat. Sparad scouting är tillgänglig i Esplay.",
-    );
-  } catch (error) {
-    text(
-      "cloud-state",
-      error instanceof Error
-        ? error.message
-        : "Aktivering misslyckades. Försök igen.",
-    );
-  } finally {
-    button.disabled = false;
   }
 });
 

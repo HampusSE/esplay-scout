@@ -7,6 +7,7 @@ export type Game = {
   team: number;
   a: number;
   b: number;
+  stats?: { kills: number; deaths: number; assists: number };
 };
 type Registry = Record<string, { name: string; esplay_id: number }>;
 
@@ -71,7 +72,13 @@ function games(input: unknown, current: string, size?: number): Game[] {
       continue;
     if (disputed.has(id)) continue;
     const previous = valid.get(id);
-    const game = { id, map, team, a, b };
+    const { kills, deaths, assists } = row;
+    const stats = [kills, deaths, assists].every(
+      (n) => Number.isSafeInteger(n) && n >= 0 && n <= 250,
+    )
+      ? { kills, deaths, assists }
+      : undefined;
+    const game = { id, map, team, a, b, stats };
     if (previous && (previous.team !== team || !sameResult(previous, game))) {
       disputed.add(id);
       valid.delete(id);

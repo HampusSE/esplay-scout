@@ -67,8 +67,10 @@ export class MatchBrief {
       own: this.state?.own,
       waiting: this.state && !this.state.mapId,
       loading: entries.some((e) => !e.report),
-      needsConnection: entries.some(
-        (e) => e.report?.status === "connection_required",
+      needsConnection: entries.some((e) =>
+        ["connection_required", "empty_library"].includes(
+          e.report?.status || "",
+        ),
       ),
       offline: entries.some((e) => e.report?.status === "offline"),
       reports: entries.filter((e) => e.report?.metrics?.length).length,
@@ -128,6 +130,7 @@ export class MatchBrief {
           e.report &&
           [
             "connection_required",
+            "empty_library",
             "offline",
             "unsupported",
             "missing",
@@ -292,24 +295,25 @@ export class MatchBrief {
     } else if (noReports) {
       const empty = element("section");
       empty.className = "report-empty";
-      const connect = visible.some(
-        (e) => e.report?.status === "connection_required",
+      const connect = visible.some((e) =>
+        ["connection_required", "empty_library"].includes(
+          e.report?.status || "",
+        ),
       );
       empty.append(
         element(
           "strong",
-          connect
-            ? "Anslut för att läsa demorapporter"
-            : "Inga rapporter för den här sidan",
+          connect ? "Analysera en demo" : "Inga rapporter för den här sidan",
         ),
         element(
           "p",
           connect
-            ? "Aktivera en inbjudan eller starta Scout lokalt. Matchhistorik fungerar utan kod."
+            ? "Välj Hämta demos vid ett lag eller läs in en fil från datorn. Scout analyserar matchen i webbläsaren."
             : "Kontrollera lagfiltret, välj en annan sida eller öppna matchhistoriken.",
         ),
       );
-      if (connect) empty.append(control("Anslut Scout", this.actions.connect));
+      if (connect)
+        empty.append(control("Öppna demobibliotek", this.actions.connect));
       note.textContent = "Rapporterna bygger på inspelade rundor.";
       d.replaceChildren(header, controls, empty, footer);
     } else {

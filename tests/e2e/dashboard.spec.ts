@@ -85,7 +85,9 @@ test("dashboarden förklarar saknad anslutning och öppnar inte localhost", asyn
   await page.addScriptTag({
     content: await readFile("extension/dist/dashboard.js", "utf8"),
   });
-  await expect(page.locator("#status")).toContainText("Anslut Scout");
+  await expect(page.locator("#status")).toContainText("Hämta demos");
+  await expect(page.getByText("Välj demos", { exact: true })).toBeVisible();
+  await page.getByText("Externa anslutningar").click();
   await expect(page.getByLabel("Personlig anslutningsfil")).toBeVisible();
   await page.getByRole("button", { name: "Öppna lokal demoimport" }).click();
   await expect(page.locator("#status")).toContainText(
@@ -120,7 +122,7 @@ test("dashboarden visar central jobbstatus utan att öppna en lokal sida", async
                     ],
                   }
                 : m.type === "connectionStatus"
-                  ? { cloud: false, local: false }
+                  ? { cloud: true, local: false }
                   : {},
           }),
       },

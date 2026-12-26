@@ -30,7 +30,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <span className="empty-mark">—</span>
+      <span className="empty-mark" aria-hidden="true">◎</span>
       <h3>{title}</h3>
       {text && <p>{text}</p>}
       {children}

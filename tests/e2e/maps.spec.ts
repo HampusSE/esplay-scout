@@ -24,3 +24,23 @@ test('matchens verkliga punkter visas på kalibrerad radar',async({page,request}
  await expect(radar.locator('g title').first()).toBeAttached();
  await page.screenshot({path:'test-results/matchradar.png',fullPage:true});
 });
+
+test("en uppmätt position öppnar rätt spelare och tid i matchen",async({page})=>{
+  test.skip(!process.env.CI,"Förutsätter den isolerade CI-matchen");
+  await page.goto("/#players");
+  await page.getByPlaceholder("Sök namn eller Steam-ID").fill("ci-player");
+  await page.getByRole("button").filter({hasText:"ci-player"}).click();
+  const metric=page.locator(".metric").filter({hasText:"Position efter 10 sekunder"}).first();
+  await metric.locator("summary").click();
+  await metric.getByRole("button",{name:/Match 1 .* Runda 1/}).click();
+  await expect(page.getByLabel("Fokusera spelare")).toHaveValue("ci-player");
+  const timeline=page.getByLabel("Tidslinje");
+  await expect(timeline).toHaveValue("11000");
+  await page.getByLabel("Uppspelningshastighet").selectOption("2");
+  await page.getByRole("button",{name:"Spela",exact:true}).click();
+  await expect.poll(async()=>Number(await timeline.inputValue())).toBeGreaterThan(11000);
+  await page.getByRole("button",{name:"Pausa",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Spela",exact:true})).toBeVisible();
+  await page.setViewportSize({width:360,height:740});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});

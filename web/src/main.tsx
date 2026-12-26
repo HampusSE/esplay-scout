@@ -1,5 +1,5 @@
 import { QueueView } from "./QueueView";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Crosshair,
@@ -31,6 +31,9 @@ type MatchSummary = {
 };
 type Player = { id: string; name: string; maps: string[]; matches: number };
 type Evidence = {
+  local_source_id?: string;
+  source: string;
+  t?: number;
   round: number;
   source_id: string;
   x?: number;
@@ -44,6 +47,8 @@ type Metric = {
   numerator: number;
   denominator: number;
   matches: number;
+  distribution?: { label: string; rounds: number }[];
+  located?: number;
   confidence: string;
   sufficient: boolean;
   date_range: string[] | null;
@@ -154,6 +159,7 @@ function App() {
     [round, setRound] = useState(0),
     [time, setTime] = useState(0),
     [playing, setPlaying] = useState(false),
+    [speed, setSpeed] = useState(1),
     [focus, setFocus] = useState(""),
     [file, setFile] = useState<File | null>(null),
     [message, setMessage] = useState(""),
@@ -213,20 +219,27 @@ function App() {
   }, [selected, map, side, revision]);
   const activeRound = detail?.data.rounds[round];
   useEffect(() => {
-    if (!playing || !activeRound) return;
-    const timer = setInterval(
-      () =>
-        setTime((t) => {
-          if (t + 200 >= activeRound.end) {
-            setPlaying(false);
-            return activeRound.end;
-          }
-          return t + 200;
-        }),
-      200,
-    );
-    return () => clearInterval(timer);
-  }, [playing, activeRound]);
+    if (!playing || !activeRound || page !== "matches") return;
+    let last = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const elapsed = Math.round((now - last) * speed);
+      last = now;
+      setTime((t) => Math.min(activeRound.end, t + elapsed));
+    }, 50);
+    const pause = () => {
+      if (document.hidden) setPlaying(false);
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", pause);
+    };
+  }, [playing, activeRound, page, speed]);
+  useEffect(() => {
+    if (page !== "matches" || (activeRound && time >= activeRound.end))
+      setPlaying(false);
+  }, [page, time, activeRound]);
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -267,15 +280,34 @@ function App() {
     setMap(p.maps[0] || "");
     nav("players");
   }
-  async function openMatch(id: number) {
+  async function openMatch(
+    id: number,
+    jump?: { evidence: Evidence; player: string },
+  ) {
     await run(async () => {
       const d = await api<Detail>(`/matches/${id}`);
+      const index = jump
+        ? d.data.rounds.findIndex((r) => r.number === jump.evidence.round)
+        : 0;
+      const selectedRound = d.data.rounds[index];
+      if (
+        !selectedRound ||
+        (jump && !d.data.players.some((p) => p.id === jump.player))
+      )
+        throw Error("Rundan finns inte längre i matchen.");
+      const moment = jump?.evidence.t ?? selectedRound.freeze_end;
       setDetail(d);
-      setRound(0);
-      setTime(d.data.rounds[0].freeze_end);
+      setRound(index);
+      setTime(
+        Math.max(selectedRound.start, Math.min(moment, selectedRound.end)),
+      );
       setPlaying(false);
-      setFocus("");
+      setFocus(jump?.player ?? "");
       nav("matches");
+      if (jump)
+        requestAnimationFrame(() =>
+          document.getElementById("timeline")?.focus(),
+        );
     });
   }
   function changeRound(index: number) {
@@ -360,7 +392,7 @@ function App() {
                 ].map(([label, value]) => (
                   <div key={label}>
                     <span>{label}</span>
-                    <strong>{value ?? "—"}</strong>
+                    <strong>{value ?? "…"}</strong>
                   </div>
                 ))}
                 <div className="stat-note">
@@ -500,7 +532,16 @@ function App() {
                         </select>
                       </div>
                       {profile ? (
-                        <Report profile={profile} />
+                        <Report
+                          profile={profile}
+                          matches={matches}
+                          jump={(id, evidence) =>
+                            void openMatch(id, {
+                              evidence,
+                              player: profile.player.id,
+                            })
+                          }
+                        />
                       ) : (
                         <div className="skeleton" aria-label="Laddar profil" />
                       )}
@@ -828,10 +869,22 @@ function App() {
                         >
                           {playing ? <Pause size={16} /> : <Play size={16} />}
                         </Button>
+                        <select
+                          className="field playback-speed"
+                          aria-label="Uppspelningshastighet"
+                          value={speed}
+                          onChange={(e) => setSpeed(Number(e.target.value))}
+                        >
+                          {[0.5, 1, 2, 4].map((rate) => (
+                            <option key={rate} value={rate}>
+                              {rate.toLocaleString("sv-SE")}×
+                            </option>
+                          ))}
+                        </select>
                         <div>
                           <label htmlFor="timeline">
                             {time < activeRound.freeze_end
-                              ? "Frysfase"
+                              ? "Frysfas"
                               : `${((time - activeRound.freeze_end) / 1000).toFixed(1)} s efter rundstart`}
                           </label>
                           <input
@@ -840,7 +893,7 @@ function App() {
                             type="range"
                             min={activeRound.start}
                             max={activeRound.end}
-                            step={200}
+                            step={1}
                             value={time}
                             onChange={(e) => {
                               setTime(Number(e.target.value));
@@ -927,8 +980,12 @@ function MatchCard({ m, onClick }: { m: MatchSummary; onClick: () => void }) {
 function Report({
   profile,
   compact = false,
+  matches = [],
+  jump,
 }: {
   profile: Profile;
+  matches?: MatchSummary[];
+  jump?: (id: number, e: Evidence) => void;
   compact?: boolean;
 }) {
   const maps = useMaps();
@@ -986,7 +1043,7 @@ function Report({
               <li key={text}>{text}</li>
             ))}
           </ul>
-          <p>Observerat i en match; inget fastställt spelmönster.</p>
+          <p>Underlaget omfattar en enda match.</p>
         </div>
       ) : (
         <div className="insufficient">
@@ -1013,7 +1070,32 @@ function Report({
               ))}
             </div>
           </div>
-          {position?.value && <p className="position-name">{position.value}</p>}
+          {position?.distribution?.length ? (
+            <section className="area-counts" aria-label="Vanligaste områden">
+              {position.distribution.map(({ label, rounds }) => (
+                <div key={label}>
+                  <span>{label}</span>
+                  <progress
+                    value={rounds}
+                    max={position.denominator}
+                    aria-label={label}
+                  />
+                  <span>
+                    {rounds}/{position.denominator}
+                  </span>
+                </div>
+              ))}
+              <small>
+                {position.located} av {position.denominator} positioner kunde
+                namnges. Varje stapel räknas mot alla uppmätta rundor.
+              </small>
+            </section>
+          ) : (
+            <p className="position-name">
+              {position?.value ||
+                "Ingen namngiven position vid den här tidpunkten."}
+            </p>
+          )}
           <MapRadar
             mapName={profile.map}
             points={points}
@@ -1058,17 +1140,7 @@ function Report({
                   {l}
                 </p>
               ))}
-              <div className="evidence-list">
-                {m.evidence.slice(0, 20).map((e, i) => (
-                  <span key={i}>
-                    Match{" "}
-                    {Array.from(
-                      new Set(m.evidence.map((v) => v.source_id)),
-                    ).indexOf(e.source_id) + 1}{" "}
-                    · Runda {e.round}
-                  </span>
-                ))}
-              </div>
+              <RoundLinks rows={m.evidence} matches={matches} jump={jump} />
             </div>
           </details>
         ))}
@@ -1085,6 +1157,49 @@ function Report({
     </div>
   );
 }
+function RoundLinks({
+  rows,
+  matches,
+  jump,
+}: {
+  rows: Evidence[];
+  matches: MatchSummary[];
+  jump?: (id: number, e: Evidence) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const numbers = new globalThis.Map<string, number>();
+  return (
+    <div className="evidence-list">
+      {rows.slice(0, all ? rows.length : 20).map((e, i) => {
+        const key = JSON.stringify([e.source, e.source_id]);
+        if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
+        const match = matches.find(
+          (item) =>
+            item.source === e.source &&
+            item.source_id === (e.local_source_id ?? e.source_id),
+        );
+        const text = "Match " + numbers.get(key) + " · Runda " + e.round;
+        return jump && match && e.t != null ? (
+          <button
+            type="button"
+            key={i}
+            title="Visa positionen i matchen"
+            onClick={() => jump(match.id, e)}
+          >
+            {text} ↗
+          </button>
+        ) : (
+          <span key={i}>{text}</span>
+        );
+      })}
+      {rows.length > 20 && (
+        <button type="button" onClick={() => setAll(!all)}>
+          {all ? "Visa färre" : "Visa alla " + rows.length + " rundor"}
+        </button>
+      )}
+    </div>
+  );
+}
 function Movement({
   round,
   players,
@@ -1098,17 +1213,27 @@ function Movement({
   mapName: string;
   space: string;
 }) {
+  const tracks = useMemo(() => {
+    const groups = new globalThis.Map<string, Point[]>();
+    for (const point of round.positions) {
+      const track = groups.get(point.player_id) ?? [];
+      track.push(point);
+      groups.set(point.player_id, track);
+    }
+    for (const track of groups.values()) track.sort((a, b) => a.t - b.t);
+    return groups;
+  }, [round]);
   const points = players.flatMap((player) => {
-    const track = round.positions
-      .filter((p) => p.player_id === player.id && p.t <= time)
-      .sort((a, b) => a.t - b.t);
+    const track =
+      tracks.get(player.id)?.filter((p) => p.t <= time && p.t >= time - 5000) ??
+      [];
     const p = track.at(-1);
     if (!p || time - p.t > 1000) return [];
     return [
       {
         ...p,
         name: player.name,
-        trail: track.filter((p) => p.t >= time - 5000),
+        trail: track,
       },
     ];
   });

@@ -6,9 +6,9 @@ Open **Översikt** next to either team in an Esplay CS2 lobby. Compare the maps 
 
 ## Install
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef) · [Download Scout 1.1.0](https://github.com/HampusSE/esplay-scout/releases/download/v1.1.0/esplay-scout-1.1.0.zip)
+[Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef) · [Download Scout 1.2.0 (.zip)](https://github.com/HampusSE/esplay-scout/releases/download/v1.2.0/esplay-scout-1.2.0.zip)
 
-This checkout previews 1.2.0. The links above may still offer an earlier build. For the ZIP, extract it, open `chrome://extensions` or `brave://extensions`, enable developer mode and select **Load unpacked**. Choose the folder containing `manifest.json`. Keep just one copy of Scout enabled and reload your Esplay tab.
+The Chrome Web Store updates automatically and may show the previous version during review. For the ZIP, extract it, open `chrome://extensions` or `brave://extensions`, enable developer mode and select **Load unpacked**. Choose the folder containing `manifest.json`. Keep just one copy of Scout enabled and reload your Esplay tab.
 
 If the controls are missing after an update, open the Scout popup and choose **Ladda om matchfliken**. The version appears at the bottom of the popup.
 
@@ -22,7 +22,7 @@ Scout is in Swedish. No Scout account, invitation or separate server is needed.
 - **Rundstart** shows [opening positions, duels and damage](assets/store/1.2.0/02-reads.png) from your saved matches. Switch between CT and T, then check 10, 20 or 30 seconds. Click a name for the rounds behind a number.
 - **Mina anteckningar** keeps notes tied to a player's Esplay ID. Look for them in the extension popup next time you meet.
 
-Scout works alongside Overtime for Esplay. The extensions have separate controls and storage.
+Scout works alongside [Overtime for Esplay](https://github.com/HampusSE/esplay-faceit-overhaul). The extensions have separate controls and storage.
 
 ## Build
 

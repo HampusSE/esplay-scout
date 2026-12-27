@@ -958,7 +958,15 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     });
   if (message?.type === "openBrief")
     reply({
-      ok: !!root && currentPath === routeKey() && brief.open(root),
+      ok:
+        !!root &&
+        settings.enabled &&
+        currentPath === routeKey() &&
+        (!message.match || message.match === matchId()) &&
+        brief.open(
+          root,
+          message.team === 1 || message.team === 2 ? message.team : undefined,
+        ),
     });
   if (message?.type === "refresh") {
     if (!matchId() || !settings.enabled || Date.now() < retryAfter) {

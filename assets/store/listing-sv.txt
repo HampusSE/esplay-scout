@@ -1,0 +1,17 @@
+Mirage eller Nuke? Öppna Översikt vid ett lag i matchlobbyn på Esplay. Scout jämför lagens senaste CS2-matcher och visar hur många matcher varje siffra bygger på.
+
+Inför kartvalet
+• Visa kartorna som är kvar eller bara de där båda lagen har tillräckligt med underlag.
+• Se vilka motståndare som har spelat ihop och om du har mött dem förut.
+• Klicka på ett resultat för att öppna matchen på Esplay. En gemensam seger räknas en gång per lag.
+
+När kartan är vald
+• Öppna en egen demo eller välj matcher att hämta från Esplay.
+• Se var spelarna brukar stå efter 10, 20 eller 30 sekunder. Växla mellan CT och T och granska rundorna bakom siffrorna.
+• Skriv en anteckning om en spelare och läs den nästa gång ni möts.
+
+Scout är på svenska och kräver inget separat konto. Egna demofiler analyseras i webbläsaren. För demos från Esplay gäller deras inloggning, behörigheter och nedladdningskvoter. Du kan jämföra kartor utan att hämta någon demo.
+
+Fungerar med Esplays vanliga utseende och med Overtime för Esplay.
+
+Ett fristående tillägg av Hampus Seeberg utan koppling till Esplay eller Valve.

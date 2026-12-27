@@ -47,11 +47,30 @@ async function ready() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !matchFromUrl(tab.url)) {
     state.textContent = "Ingen match";
+    byId("map").textContent = "Inför nästa match";
+    byId("visit").hidden = false;
     return;
   }
   const id = tab.id;
   activeMatch = { id, match: matchFromUrl(tab.url)! };
   let poll = 0;
+  let previousRoster = "";
+  let preferredTeam: number | undefined;
+  async function show(team?: number) {
+    try {
+      const result = await chrome.tabs.sendMessage(id, {
+        type: "openBrief",
+        team,
+        match: activeMatch?.match,
+      });
+      if (result?.ok) window.close();
+      else
+        info.textContent =
+          "Kontrollera att rätt match är öppen och att lagen är klara.";
+    } catch {
+      disconnected();
+    }
+  }
   let previous = "ct";
   let revision = 0;
   const sync = async () => {
@@ -84,6 +103,50 @@ async function ready() {
     byId("map").textContent = match.map || "Matchöversikt";
     side.value = previous = match.side === "t" ? "t" : "ct";
     overview.disabled = !match.players;
+    const pool = byId("pool");
+    const remaining = Array.isArray(match.pool)
+      ? match.pool.filter((m: { banned: boolean }) => !m.banned)
+      : [];
+    pool.hidden = !match.waiting || !remaining.length;
+    pool.replaceChildren();
+    if (!pool.hidden)
+      for (const map of remaining) {
+        const chip = document.createElement("span");
+        chip.textContent = map.name;
+        pool.append(chip);
+      }
+    const squads = byId("squads");
+    const roster = JSON.stringify([match.roster, match.own, match.waiting]);
+    if (previousRoster !== roster) {
+      previousRoster = roster;
+      squads.replaceChildren();
+      const players = Array.isArray(match.roster) ? match.roster : [];
+      const groups = [1, 2].filter((team) =>
+        players.some((p: { team: number }) => p.team === team),
+      );
+      preferredTeam = groups.find((n) => n !== match.own) ?? groups[0];
+      squads.hidden = !!match.waiting || groups.length < 2;
+      if (!squads.hidden)
+        for (const team of groups) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.team = String(team);
+          button.textContent = match.own
+            ? team === match.own
+              ? "Ditt lag"
+              : "Motståndare"
+            : team === 1
+              ? "Lag A"
+              : "Lag B";
+          button.setAttribute("aria-pressed", String(team === preferredTeam));
+          button.onclick = () => {
+            preferredTeam = team;
+            for (const b of Array.from(squads.querySelectorAll("button")))
+              b.setAttribute("aria-pressed", String(b === button));
+          };
+          squads.append(button);
+        }
+    }
     setNotes(match.roster, match.own);
     byId("controls").hidden =
       !!match.waiting || (!match.reports && match.needsConnection);
@@ -117,7 +180,10 @@ async function ready() {
         ".";
     if (
       !match.limited &&
-      (!match.players || match.loading || match.map === "Inväntar kartval")
+      (!match.players ||
+        match.loading ||
+        match.waiting ||
+        match.map === "Inväntar kartval")
     )
       poll = window.setTimeout(() => void sync().catch(disconnected), 800);
   };
@@ -143,15 +209,7 @@ async function ready() {
     }
   };
   side.onchange = refresh.onclick = update;
-  overview.onclick = async () => {
-    try {
-      if ((await chrome.tabs.sendMessage(id, { type: "openBrief" }))?.ok)
-        window.close();
-      else info.textContent = "Väntar på matchens spelare.";
-    } catch {
-      disconnected();
-    }
-  };
+  overview.onclick = () => void show(preferredTeam);
 }
 function disconnected() {
   state.textContent = "Ej ansluten";

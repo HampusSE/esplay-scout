@@ -773,3 +773,261 @@
 .individual > div > :last-child {
   text-align: right;
 }
+
+/* Let the numbers line up even when a team has no coverage. */
+.dialog.brief {
+  width: min(780px, calc(100vw - 20px));
+  background: linear-gradient(155deg, #1c222b, #12151b 40%);
+  border-color: #ffffff21;
+  border-radius: 17px;
+}
+.brief .header {
+  background: #171c24;
+  border-bottom: 1px solid #ffffff10;
+}
+.brief .header h2 {
+  font-size: 26px;
+  letter-spacing: -0.8px;
+}
+.brief .header small {
+  letter-spacing: 0.14em;
+}
+.brief .choices {
+  background: #0d1016;
+  border: 1px solid #ffffff0a;
+  padding: 3px;
+}
+.brief .choices button {
+  color: #adb8ca;
+  font-weight: 560;
+}
+.brief .choices button[aria-pressed="true"] {
+  color: white;
+  background: #2c3542;
+  box-shadow: 0 2px 6px #0002;
+}
+.brief .form-lead {
+  gap: 12px;
+}
+.brief .form-lead strong {
+  letter-spacing: -0.4px;
+  font-size: 17px;
+}
+.brief .veto-focus {
+  position: relative;
+  background: linear-gradient(110deg, #223448, #1e2732 48%, #342e26);
+  border: 1px solid #ffffff1f;
+  border-radius: 10px;
+  padding-block: 14px;
+}
+.brief .veto-focus:hover {
+  border-color: #e4c384aa;
+}
+.brief .veto-focus > span small {
+  font-weight: 500;
+  line-height: 1.35;
+}
+.brief .veto-focus > span:nth-child(2) strong,
+.brief .form-head > span:nth-child(2) {
+  color: #a7d2ff;
+}
+.brief .veto-focus > span:nth-child(3) strong,
+.brief .form-head > span:nth-child(3) {
+  color: #f4d19c;
+}
+.brief .pairs details,
+.form-players {
+  background: #1b2028;
+  border: 1px solid #ffffff10;
+  border-radius: 10px;
+}
+.form-players {
+  margin: 0 0 12px;
+}
+.form-players summary {
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.form-players summary strong {
+  margin-right: auto;
+}
+.form-players summary span,
+.form-players small {
+  font-size: 11px;
+  color: #b5bfce;
+}
+.form-players summary:after {
+  content: "+";
+  font-size: 17px;
+  line-height: 1;
+  color: #c7cdd6;
+}
+.form-players[open] summary:after {
+  content: "−";
+}
+.form-players > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 18px;
+  padding: 0 14px 8px;
+}
+.form-players h3 {
+  margin: 4px 0;
+  color: #a7d2ff;
+  font-size: 12px;
+}
+.form-players section + section h3 {
+  color: #f4d19c;
+}
+.form-players section > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid #ffffff0c;
+}
+.form-players section strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  min-width: 0;
+}
+.form-players section span {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 3px;
+  flex-shrink: 0;
+  max-width: min(217px, 69%);
+}
+.form-players a {
+  display: grid;
+  place-items: center;
+  min-height: 23px;
+  width: 19px;
+  border-radius: 4px;
+  background: #34383e;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  text-decoration: none;
+}
+.form-players a[data-result="V"] {
+  color: #92e7c7;
+  background: #1a3b34;
+}
+.form-players a[data-result="F"] {
+  color: #f9aaae;
+  background: #45262c;
+}
+.form-players a:hover {
+  outline: 1px solid currentColor;
+}
+.form-players p {
+  padding: 0 14px 12px;
+  margin: 0;
+}
+.brief .map-filters {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.brief .map-filters button {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+.brief .map-form {
+  background: #11151b;
+  border-radius: 10px;
+}
+.brief .map-form details[hidden] {
+  display: none;
+}
+.brief .form-head {
+  background: #202631;
+  letter-spacing: 0.015em;
+  font-weight: 620;
+}
+.brief .map-form summary:hover,
+.brief .map-form details[open] {
+  background: #1a202a;
+}
+.brief .map-form summary > span:first-child strong {
+  font-size: 14px;
+}
+.brief .record i {
+  height: 5px;
+  margin-top: 5px;
+}
+.brief .record.thin {
+  opacity: 0.9;
+}
+.brief .banned {
+  background: #111318;
+}
+.brief .brief-line.labels {
+  background: #202631;
+  color: #cdd7e8;
+}
+.brief .brief-line.person:enabled:hover {
+  background: #202a38;
+}
+.brief .quick-read {
+  background: linear-gradient(110deg, #2c2926, #1c222b);
+  border: 1px solid #ffffff14;
+}
+.brief
+  :is(
+    .veto-focus,
+    .form-players summary,
+    .choices button,
+    .map-form summary,
+    .person
+  ) {
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.brief :is(button, a, summary):focus-visible {
+  outline: 2px solid #a7d2ff;
+  outline-offset: -2px;
+}
+@media (max-width: 600px) {
+  .brief .map-filters button {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .brief .header h2 {
+    font-size: 20px;
+  }
+  .brief .veto-focus {
+    padding: 10px;
+    gap: 8px;
+  }
+  .brief .veto-focus > span:last-child {
+    display: block;
+    grid-column: 1/-1;
+  }
+  .brief .veto-focus > span:last-child small {
+    display: inline;
+    margin-right: 12px;
+  }
+  .brief .form-lead {
+    flex-wrap: wrap;
+  }
+  .form-players summary span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brief,
+  .brief * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

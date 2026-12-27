@@ -1,8 +1,5 @@
-# Store images
+# Chrome Web Store
 
-Promotional artwork for the Chrome Web Store listing. These are brand images, not screenshots.
+The 1.2.0 folder contains three Swedish screenshots in display order, a small tile and a wide promotional image. The captures use simulated matches and player names. The manifest supplies the title and short summary. Use `listing-sv.txt` for the description.
 
-- `scout-brand-0.6.1.png`: 1280 × 800 gallery image.
-- `scout-small-promo-0.6.1.png`: 440 × 280 promotional tile.
-
-For screenshots with synthetic data, run `node scripts/capture-store-assets.mjs` after building.
+The 0.6.1 files are historical artwork. For basic development captures with synthetic data, run `node scripts/capture-store-assets.mjs` after building.

@@ -1,5 +1,5 @@
 import { LobbyHistory } from "./history";
-import { matchForm, teamName, type Room } from "./form";
+import { matchForm, teamName, type Room, type FormView } from "./form";
 import { quickRead } from "./reads";
 import { element } from "./dom";
 import { position, sample, share, quality, type Scout } from "./evidence";
@@ -71,6 +71,7 @@ export class MatchBrief {
   private state?: State;
   private history = new LobbyHistory();
   private view?: "reports" | "history";
+  private formView: FormView = { filter: "all", playersOpen: false };
   private explicitTeam = false;
   private refreshView = () => {
     this.signature = "";
@@ -88,6 +89,8 @@ export class MatchBrief {
     const entries = this.state?.entries ?? [];
     return {
       map: this.state?.map,
+      pool:
+        this.state?.pool.map(({ name, banned }) => ({ name, banned })) ?? [],
       players: this.state?.users.length ?? 0,
       roster:
         this.state?.users.map(({ id, username, team }) => ({
@@ -109,6 +112,7 @@ export class MatchBrief {
   }
   clear() {
     this.history.reset();
+    this.formView = { filter: "all", playersOpen: false };
     this.view = undefined;
     this.explicitTeam = false;
     this.state = undefined;
@@ -120,14 +124,17 @@ export class MatchBrief {
   update(state: State) {
     if (!this.explicitTeam && this.state?.own !== state.own)
       this.team = undefined;
-    if (this.state?.mapId !== state.mapId) this.view = undefined;
+    if (this.state?.mapId !== state.mapId) {
+      this.view = undefined;
+      this.formView.filter = "all";
+    }
     this.history.sync(state.match, state.users, state.size);
     this.state = state;
     if (this.dialog?.open) this.render();
   }
   open(root: ShadowRoot, team?: number) {
     if (!this.state) return false;
-    if (team) {
+    if (team && this.state.users.some((u) => u.team === team)) {
       this.team = team;
       this.explicitTeam = true;
       this.view = undefined;
@@ -216,7 +223,7 @@ export class MatchBrief {
     header.className = "header";
     const title = element("div");
     title.append(
-      element("small", "SCOUT  ·  MATCHÖVERSIKT"),
+      element("small", "SCOUT   /   MATCHÖVERSIKT"),
       element("h2", s.mapId ? s.map : "Kartval"),
     );
     const close = control("×", () => d.close());
@@ -337,7 +344,7 @@ export class MatchBrief {
         note.textContent = "En demo behövs för att se rundstarter.";
         note.after(download);
       }
-      const form = matchForm(s, this.history, this.refreshView);
+      const form = matchForm(s, this.history, this.refreshView, this.formView);
       for (const row of Array.from(
         form.querySelectorAll<HTMLDetailsElement>(".map-form details"),
       ))

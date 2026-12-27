@@ -4,6 +4,7 @@ import {
   LobbyHistory,
   summarize,
   previousOpponents,
+  type Game,
   type RecordLine,
   type TeamHistory,
   type MapChoice,
@@ -82,6 +83,72 @@ function matchLink(id: string, title: string) {
   link.rel = "noopener noreferrer";
   return link;
 }
+function playerResults(
+  room: Room,
+  teams: TeamHistory[],
+  history: LobbyHistory,
+) {
+  const block = element("details");
+  block.className = "form-players";
+  const head = element("summary");
+  head.append(
+    element("strong", "Spelarnas form"),
+    element("span", "Senaste matchen först"),
+  );
+  block.append(head);
+  const grid = element("div");
+  for (const team of teams) {
+    const column = element("section");
+    column.append(element("h3", teamName(team.team, room.own)));
+    for (const user of room.users.filter((u) => u.team === team.team)) {
+      const row = element("div");
+      const games = history.results.get(user.id);
+      row.dataset.player = String(user.id);
+      row.append(element("strong", user.username));
+      if (!games?.length) {
+        row.append(element("small", games ? "Inga resultat" : "Saknas"));
+      } else {
+        const links = element("span");
+        for (const game of games) links.append(resultLink(user, game));
+        row.append(links);
+      }
+      column.append(row);
+    }
+    grid.append(column);
+  }
+  block.append(
+    grid,
+    element(
+      "p",
+      "V = vinst, F = förlust, O = oavgjort. Välj ett resultat för att öppna matchen.",
+    ),
+  );
+  return block;
+}
+
+function resultLink(user: User, game: Game) {
+  const [ours, theirs] = game.team === 1 ? [game.a, game.b] : [game.b, game.a];
+  const result = ours === theirs ? "O" : ours > theirs ? "V" : "F";
+  const link = matchLink(game.id, "");
+  link.textContent = result;
+  link.dataset.result = result;
+  const stats = game.stats;
+  const numbers = stats
+    ? " · " + [stats.kills, stats.deaths, stats.assists].join("/") + " K/D/A"
+    : "";
+  link.title =
+    [
+      user.username,
+      names.get(game.map) ?? "Karta " + game.map,
+      ours + "–" + theirs,
+    ].join(" · ") + numbers;
+  link.setAttribute("aria-label", link.title);
+  return link;
+}
+
+export type MapFilter = "all" | "remaining" | "comparable";
+export type FormView = { filter: MapFilter; playersOpen: boolean };
+
 function mapRow(
   choice: MapChoice,
   teams: TeamHistory[],
@@ -228,7 +295,21 @@ function vetoFocus(
     );
     jump.append(side);
   }
-  jump.append(element("span", "Visa matcher ↓"));
+  const ahead =
+    top.left.wins / top.left.played > top.right.wins / top.right.played ? 0 : 1;
+  const gap = element("span");
+  gap.append(
+    element(
+      "small",
+      teamName(teams[ahead].team, own) +
+        " +" +
+        Math.round(top.gap * 100) +
+        " pp",
+    ),
+    document.createTextNode("Visa matcher ↓"),
+  );
+  gap.title = "Skillnad i procentenheter";
+  jump.append(gap);
   jump.title = "Minst tre matcher och minst halva laget på båda sidor.";
   jump.onclick = () => {
     const target = section.querySelector<HTMLDetailsElement>(
@@ -246,6 +327,7 @@ export function matchForm(
   room: Room,
   history: LobbyHistory,
   render: () => void,
+  view: FormView,
 ) {
   const section = element("section");
   section.className = "form-sheet";
@@ -433,6 +515,14 @@ export function matchForm(
     pairs.append(block);
   }
   if (pairs.childElementCount) section.append(pairs);
+  if (teams.length && history.results.size) {
+    const players = playerResults(room, teams, history);
+    players.open = view.playersOpen;
+    players.ontoggle = () => {
+      if (players.isConnected) view.playersOpen = players.open;
+    };
+    section.append(players);
+  }
   if (!pool.some((choice) => teams.some((t) => t.maps.has(choice.id)))) {
     section.append(
       element(
@@ -459,6 +549,46 @@ export function matchForm(
     );
   table.append(header);
   for (const choice of pool) table.append(mapRow(choice, teams, room, history));
+  if (hasPool && !room.mapId && pool.length > 1) {
+    const filters = element("div");
+    filters.className = "choices map-filters";
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", "Visa kartor");
+    const comparable = new Set(rows.map((r) => String(r.map.id)));
+    const options: [MapFilter, string, number][] = [
+      ["all", "Alla", pool.length],
+    ];
+    if (remaining.length && remaining.length < pool.length)
+      options.push(["remaining", "Kvar", remaining.length]);
+    if (comparable.size && comparable.size < remaining.length)
+      options.push(["comparable", "Jämförbara", comparable.size]);
+    const show = (filter: MapFilter) => {
+      view.filter = filter;
+      for (const b of Array.from(filters.querySelectorAll("button")))
+        b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+      for (const detail of Array.from(table.querySelectorAll("details")))
+        detail.hidden =
+          filter === "remaining"
+            ? detail.classList.contains("banned")
+            : filter === "comparable" && !comparable.has(detail.dataset.map!);
+    };
+    for (const [key, label, count] of options) {
+      const b = element("button", label + " · " + count);
+      b.type = "button";
+      b.dataset.filter = key;
+      b.onclick = () => show(key);
+      filters.append(b);
+    }
+    show(options.some(([key]) => key === view.filter) ? view.filter : "all");
+    if (options.length > 1) section.append(filters);
+    if (canCompare && !rows.length && remaining.length > 1)
+      section.append(
+        element(
+          "p",
+          "Ingen kvarvarande karta har tillräckligt med resultat för båda lagen ännu.",
+        ),
+      );
+  }
   section.append(
     table,
     element(

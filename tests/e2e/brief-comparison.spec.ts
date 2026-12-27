@@ -131,3 +131,75 @@ test("demovalet följer aktivt lag och öppnas först vid klick", async ({
     .poll(() => page.evaluate(() => (window as any).plans))
     .toEqual([2]);
 });
+
+test("kartfilter och spelarform visar befintliga resultat på smala skärmar", async ({
+  page,
+}) => {
+  const panel = await overview(page, false);
+  await panel.getByText("Hämta matchhistorik").click();
+  await panel.getByRole("button", { name: "Jämförbara · 2" }).click();
+  const shown = panel.locator(".map-form details:visible");
+  await expect(shown).toHaveCount(2);
+  await expect(shown.first()).toHaveAttribute("data-map", "4");
+  await panel.getByRole("button", { name: "Kvar · 3" }).click();
+  await expect(shown).toHaveCount(3);
+  await panel.getByRole("button", { name: "Alla · 4" }).click();
+  await expect(shown).toHaveCount(4);
+  await panel.getByText("Spelarnas form", { exact: true }).click();
+  const games = panel.locator('.form-players [data-player="4"] a');
+  await expect(games.first()).toHaveText("F");
+  await expect(games.nth(1)).toHaveText("V");
+  await expect(games.first()).toHaveAttribute("href", "/m/4-4-1");
+  await page.setViewportSize({ width: 320, height: 660 });
+  expect(
+    await panel.evaluate((n) => n.scrollWidth - n.clientWidth),
+  ).toBeLessThan(2);
+});
+
+test("popupen väljer motståndarna först och öppnar bara den aktuella matchen", async ({
+  page,
+}) => {
+  await page.setContent(await readFile("extension/popup.html", "utf8"));
+  await page.evaluate(() => {
+    const w = window as any;
+    w.chrome = {
+      tabs: {
+        query: async () => [
+          { id: 20, url: "https://esplay.com/m/sim-test/a-vs-b" },
+        ],
+        sendMessage: async (_id: number, msg: any) => {
+          if (msg.type === "openBrief") {
+            w.opened = msg;
+            return { ok: false };
+          }
+          return {
+            match: "sim-test",
+            enabled: true,
+            players: 2,
+            map: "Mirage",
+            side: "ct",
+            own: 2,
+            reports: 2,
+            roster: [
+              { id: 1, username: "A", team: 1 },
+              { id: 2, username: "B", team: 2 },
+            ],
+          };
+        },
+      },
+    };
+  });
+  await page.addScriptTag({
+    content: await readFile("extension/dist/popup.js", "utf8"),
+  });
+  await expect(
+    page.getByRole("button", { name: "Motståndare" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Ditt lag" }).click();
+  await page.locator("#overview").click();
+  expect(await page.evaluate(() => (window as any).opened)).toEqual({
+    type: "openBrief",
+    team: 2,
+    match: "sim-test",
+  });
+});

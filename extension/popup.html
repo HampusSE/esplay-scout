@@ -18,8 +18,19 @@
         Öppna en match på Esplay för att jämföra kartor och skriva
         spelaranteckningar.
       </p>
+      <a
+        id="visit"
+        class="button button-primary"
+        href="https://esplay.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        hidden
+        >Öppna Esplay ↗</a
+      >
       <button id="recover" class="button button-primary" hidden></button>
       <section id="lobby" hidden>
+        <div id="pool" aria-label="Kvarvarande kartor" hidden></div>
+        <div id="squads" role="group" aria-label="Välj lag" hidden></div>
         <div class="controls" id="controls">
           <label for="side">Sida att scouta</label>
           <select id="side" class="field">

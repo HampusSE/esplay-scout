@@ -1,5 +1,5 @@
 body {
-  width: 354px;
+  width: 372px;
   margin: 0;
   background: linear-gradient(155deg, #1d2025 0, #121315 62%);
 }
@@ -163,4 +163,137 @@ footer .button {
 }
 #build:empty {
   display: none;
+}
+
+#visit[hidden],
+#pool[hidden],
+#squads[hidden],
+#lobby[hidden] {
+  display: none;
+}
+#visit {
+  display: flex;
+  justify-content: center;
+  text-decoration: none;
+}
+body {
+  background:
+    radial-gradient(ellipse at 98% 0, #272d36, transparent 58%), #121419;
+}
+header {
+  padding: 16px 18px;
+  font-size: 15px;
+}
+#state {
+  background: #ffffff08;
+  padding: 4px 9px;
+  border-radius: 20px;
+  border: 1px solid #ffffff0f;
+}
+#state[data-active]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+main {
+  padding-top: 18px;
+}
+h1 {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.8px;
+}
+#status {
+  margin: 4px 0 15px;
+}
+#pool {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+#pool span {
+  padding: 5px 9px;
+  background: #ffffff09;
+  font-size: 12px;
+  border-radius: 6px;
+  color: #dee1ea;
+  border: 1px solid #ffffff0f;
+}
+#squads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 4px;
+  background: #090c11;
+  border-radius: 10px;
+}
+#squads button {
+  color: #b4bdce;
+  border-radius: 7px;
+  background: none;
+  border: 0;
+  padding: 9px 5px;
+  font:
+    600 13px "Segoe UI",
+    sans-serif;
+  cursor: pointer;
+}
+#squads button[aria-pressed="true"] {
+  color: #fff;
+  background: #2c333d;
+  box-shadow: 0 1px 5px #0005;
+}
+#squads button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+#overview,
+#visit,
+#recover {
+  min-height: 42px;
+}
+#build {
+  margin-top: 14px;
+}
+footer {
+  padding-top: 10px;
+  border-top: 1px solid #ffffff0e;
+}
+
+/* Leave room for an expanded note inside Chrome's popup height. */
+body:has(#notes details[open]) header {
+  padding-block: 10px;
+}
+body:has(#notes details[open]) main {
+  padding-block: 10px 6px;
+}
+body:has(#notes details[open]) #status {
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+body:has(#notes details[open]) #build {
+  display: none;
+}
+body:has(#notes details[open]) #notes {
+  margin-top: 8px;
+  padding: 9px 12px;
+}
+body:has(#notes details[open]) #notes select {
+  margin-top: 7px;
+}
+body:has(#notes details[open]) #squads button {
+  padding-block: 6px;
+}
+body:has(#notes details[open]) #pool {
+  display: none;
+}
+body:has(#notes details[open]) footer {
+  margin-top: 6px;
+  padding-top: 6px;
 }

@@ -8,6 +8,8 @@
 
 Om fem spelare vann samma match räknas det som en vinst. Om dagens lagkamrater spelade mot varandra i en äldre match räknas det resultatet bort för deras lag. Scout hoppar även över den aktuella matchen, resultat som saknas eller motsäger varandra och matcher med annat spelarantal när uppgiften finns. Oavgjorda matcher ingår i antalet spelade matcher.
 
+- Välj **Kvar** för att dölja bortvalda kartor. **Jämförbara** visar de kvarvarande kartor där båda lagen har minst tre matcher var och minst halva respektive lag finns med. Filtren visas när det finns något att välja.
+- Öppna **Spelarnas form** för att jämföra de senaste resultaten. Den senaste matchen står först. Klicka på ett resultat för att öppna matchen på Esplay.
 - Klicka på en karta för att granska vilka spelare och resultat som ingår. Stapeln visas från tre matcher.
 - **Kopiera kartor** tar med de kvarvarande kartor där båda sidor har minst tre matcher var och minst halva respektive lag finns med. Värdena gäller spelarnas tidigare resultat. De säger inget säkert om hur laget spelar tillsammans.
 - **Har spelat ihop** kräver minst två matcher i samma lag. Öppna rutan för att se upp till fyra par med länkar till matcherna.

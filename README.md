@@ -1,14 +1,14 @@
 # Scout for Esplay
 
-Which map should we pick? Have we played these five before? Open **Översikt** next to either team in an Esplay CS2 lobby to find out.
+Open **Översikt** next to either team in an Esplay CS2 lobby. Compare the maps left in the veto, find opponents you’ve met before and see where they start rounds in your saved demos.
 
-![A simulated Esplay veto showing the match counts behind each team's results](docs/images/veto.png)
+![A simulated Esplay veto showing the match counts behind each team's results](assets/store/1.2.0/01-veto.png)
 
 ## Install
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef) · [Download Scout 1.1.0](https://github.com/HampusSE/esplay-scout/releases/download/v1.1.0/esplay-scout-1.1.0.zip)
 
-The store can lag behind GitHub during review. For the ZIP, extract it, open `chrome://extensions` or `brave://extensions`, enable developer mode and select **Load unpacked**. Choose the folder containing `manifest.json`. Keep just one copy of Scout enabled and reload your Esplay tab.
+This checkout previews 1.2.0. The links above may still offer an earlier build. For the ZIP, extract it, open `chrome://extensions` or `brave://extensions`, enable developer mode and select **Load unpacked**. Choose the folder containing `manifest.json`. Keep just one copy of Scout enabled and reload your Esplay tab.
 
 If the controls are missing after an update, open the Scout popup and choose **Ladda om matchfliken**. The version appears at the bottom of the popup.
 
@@ -16,9 +16,10 @@ Scout is in Swedish. No Scout account, invitation or separate server is needed.
 
 ## Match day
 
-- **Kartval** compares up to ten recent results per player. A win counts once even if five teammates share it. During a veto, click the highlighted difference to jump to the results behind it. Expand any map for kills, deaths, assists and scoreboard links.
+- **Kartval** compares up to ten recent results per player. A win counts once even if five teammates share it. During a veto, click the highlighted difference to jump to the results behind it. Choose **Kvar** for maps still in play, or **Jämförbara** to focus on maps with enough results on both sides. Expand a map for kills, deaths, assists and scoreboard links.
+- Open **Spelarnas form** to [compare recent results](assets/store/1.2.0/03-form.png). Select a result to open that match on Esplay. You can also pick a team and open the overview from the toolbar.
 - **Hämta demos** finds recent matches for the selected map. [Review the list](docs/images/downloads.png) before using your Esplay quota. Already have a recording? Choose **Demobibliotek → Välj demos**. Scout analyzes it in the browser and saves the results locally.
-- **Rundstart** shows [opening positions, duels and damage](docs/images/overview.png) from your saved matches. Switch between CT and T, then check 10, 20 or 30 seconds. Click a name for the rounds behind a number.
+- **Rundstart** shows [opening positions, duels and damage](assets/store/1.2.0/02-reads.png) from your saved matches. Switch between CT and T, then check 10, 20 or 30 seconds. Click a name for the rounds behind a number.
 - **Mina anteckningar** keeps notes tied to a player's Esplay ID. Look for them in the extension popup next time you meet.
 
 Scout works alongside Overtime for Esplay. The extensions have separate controls and storage.

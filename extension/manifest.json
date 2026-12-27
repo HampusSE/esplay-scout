@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Scout för Esplay",
-  "version": "1.1.0",
-  "description": "Jämför kartor, se tidigare möten och analysera CS2-demos i webbläsaren. Fristående tillägg för Esplay.",
+  "name": "Scout för Esplay | CS2-kartval och demoanalys",
+  "version": "1.2.0",
+  "description": "Jämför lagen inför kartvalet på Esplay. Se spelarform, tidigare möten och hur motståndarna öppnar rundor i dina CS2-demos.",
   "permissions": [
     "activeTab",
     "storage"

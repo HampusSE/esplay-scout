@@ -158,7 +158,7 @@ export default {
     const u = new URL(request.url);
     if (
       ["GET", "HEAD"].includes(request.method) &&
-      ["/", "/privacy", "/privacy.html"].includes(u.pathname) &&
+      ["/", "/privacy", "/privacy.html", "/sitemap.xml"].includes(u.pathname) &&
       env.ASSETS
     ) {
       const page = new URL(u);

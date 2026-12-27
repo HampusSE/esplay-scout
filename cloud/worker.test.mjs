@@ -575,6 +575,10 @@ test("läsmedlemmar får kompakta profiler men inte observationspaket", async ()
 test("startsidan länkar direkt till Scout och kräver ingen inbjudan", async () => {
   const html = await readFile(new URL("./public/index.html", import.meta.url), "utf8");
   assert.match(html, /<title>Scout för Esplay/);
+  const xml = await readFile(new URL("./public/sitemap.xml", import.meta.url), "utf8");
+  assert.deepEqual(xml.match(/<loc>[^<]+<\/loc>/g), [
+    "<loc>https://esplay-scout-shared.seeberghampus.workers.dev/</loc>",
+  ]);
   assert.ok(html.includes('href="https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef?hl=sv"'));
   assert.ok(html.includes('rel="canonical" href="https://esplay-scout-shared.seeberghampus.workers.dev/"'));
   assert.doesNotMatch(html, /noindex|<script|begränsad pilot/i);
@@ -596,6 +600,8 @@ test("publika dokument behåller kanonisk sökväg och stöder HEAD utan token",
     ["/", "GET"],
     ["/privacy", "GET"],
     ["/privacy", "HEAD"],
+    ["/sitemap.xml", "GET"],
+    ["/sitemap.xml", "HEAD"],
   ]) {
     const r = await worker.fetch(
       new Request("https://synthetic.example" + path, { method }),
@@ -607,6 +613,8 @@ test("publika dokument behåller kanonisk sökväg och stöder HEAD utan token",
     ["GET", "/"],
     ["GET", "/privacy"],
     ["HEAD", "/privacy"],
+    ["GET", "/sitemap.xml"],
+    ["HEAD", "/sitemap.xml"],
   ]);
 });
 

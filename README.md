@@ -12,7 +12,7 @@ Chrome Web Store uppdaterar tillägget automatiskt. Under granskningen kan butik
 
 Ladda om matchfliken efter installationen. Välj **Översikt** vid ett lag och sedan **Hämta matchhistorik**. Om kartan redan är vald hittar du knappen under **Matchhistorik**. För att jämföra kartor behövs ingen demo.
 
-Välj **Kvar** för att dölja bortvalda kartor. Under **Jämförbara** ser du kartor där båda lagen har minst tre matcher var och minst halva respektive lag finns med. Öppna en karta för att granska resultaten.
+Välj **Kvar** för att dölja bortvalda kartor. Under **Jämförbara** ser du kartor där båda lagen har minst tre matcher var och minst halva respektive lag finns med. Öppna en karta för att granska resultaten. [Se ett exempel på hur du jämför kartor](https://esplay-scout-shared.seeberghampus.workers.dev/).
 
 ## Hur analyserar jag en CS2-demo?
 

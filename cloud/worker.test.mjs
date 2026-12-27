@@ -572,6 +572,14 @@ test("läsmedlemmar får kompakta profiler men inte observationspaket", async ()
   db.close();
 });
 
+test("startsidan länkar direkt till Scout och kräver ingen inbjudan", async () => {
+  const html = await readFile(new URL("./public/index.html", import.meta.url), "utf8");
+  assert.match(html, /<title>Scout för Esplay/);
+  assert.ok(html.includes('href="https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef?hl=sv"'));
+  assert.ok(html.includes('rel="canonical" href="https://esplay-scout-shared.seeberghampus.workers.dev/"'));
+  assert.doesNotMatch(html, /noindex|<script|begränsad pilot/i);
+});
+
 test("publika dokument behåller kanonisk sökväg och stöder HEAD utan token", async () => {
   const seen = [];
   const env = {

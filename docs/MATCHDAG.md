@@ -1,6 +1,6 @@
-# I matchlobbyn
+# Kartval och demoanalys med Scout för Esplay
 
-Öppna **Översikt** vid ett lag. Under kartvalet visas de kartor som Esplay skickar till lobbyn. När en karta har valts finns både **Matchhistorik** och **Rundstart**.
+[Installera Scout i Chrome eller Brave](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef?hl=sv) och ladda om matchfliken på Esplay. Öppna **Översikt** vid ett lag. Under kartvalet visas de kartor som Esplay skickar till lobbyn. När en karta har valts finns både **Matchhistorik** och **Rundstart**.
 
 ## Före kartvalet
 

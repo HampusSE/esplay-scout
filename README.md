@@ -1,53 +1,58 @@
 # Scout för Esplay
 
-Scout är ett tillägg för **kartval och demoanalys i CS2**. Jämför lagen direkt i matchlobbyn på Esplay och se hur motståndarna brukar öppna rundor i dina sparade demos.
+<a name="scout-for-esplay"></a> **Svenska** · [English](README.en.md)
 
-**[Installera Scout i Chrome eller Brave](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef?hl=sv)** · [Hämta 1.2.0 (.zip)](https://github.com/HampusSE/esplay-scout/releases/download/v1.2.0/esplay-scout-1.2.0.zip) · [Matchguide](docs/MATCHDAG.md) · [English](#scout-for-esplay)
+Vilken karta ska ni banna först? Med Scout kan du jämföra lagens resultat direkt i matchlobbyn på Esplay. Har du CS2-demos där motståndarna är med kan du också se hur de brukar inleda rundorna.
 
-Chrome Web Store uppdaterar tillägget automatiskt. Under granskningen kan butiken visa en äldre version. För att använda 1.2.0 direkt kan du [installera ZIP-filen](#installera-från-zip).
+**[Installera i Chrome eller Brave](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef?hl=sv)** · [Se ett exempel på kartval](https://esplay-scout-shared.seeberghampus.workers.dev/) · [Hämta 1.2.0 (ZIP)](https://github.com/HampusSE/esplay-scout/releases/download/v1.2.0/esplay-scout-1.2.0.zip)
 
-![Kartval i Scout med lagens vinstprocent och antal matcher i en exempellobby](assets/store/1.2.0/01-veto.png)
+[![Scout visar vinstprocent och antal matcher per karta för båda lagen](assets/store/1.2.0/01-veto.png)](assets/store/1.2.0/01-veto.png)
 
-## Hur jämför jag kartorna på Esplay?
+## Jämför kartorna i lobbyn
 
-Ladda om matchfliken efter installationen. Välj **Översikt** vid ett lag och sedan **Hämta matchhistorik**. Om kartan redan är vald hittar du knappen under **Matchhistorik**. För att jämföra kartor behövs ingen demo.
+I [exempellobbyn](https://esplay-scout-shared.seeberghampus.workers.dev/) har båda lagen **75 %** vinster på Nuke. Det ena laget har vunnit 3 av 4 matcher, det andra 9 av 12. Därför visar Scout både vinstprocent och antal matcher.
 
-Välj **Kvar** för att dölja bortvalda kartor. Under **Jämförbara** ser du kartor där båda lagen har minst tre matcher var och minst halva respektive lag finns med. Öppna en karta för att granska resultaten. [Se ett exempel på hur du jämför kartor](https://esplay-scout-shared.seeberghampus.workers.dev/).
+1. Ladda om matchfliken på [Esplay](https://esplay.com/). Klicka på **Översikt** bredvid ett av lagen och välj **Hämta matchhistorik**. Om ni redan har valt karta hittar du knappen under **Matchhistorik**.
+2. Öppna en karta för att se vilka matcher som ligger bakom vinstprocenten. Om fem lagkamrater vann samma match räknas den som en enda vinst.
+3. Välj **Kvar** för att dölja kartor som redan är bannade. **Jämförbara** visar de återstående kartor där båda lagen har spelat minst tre matcher var. Resultaten måste omfatta minst hälften av spelarna i varje lag. Filtren visas bara när de gör skillnad.
 
-## Hur analyserar jag en CS2-demo?
+Scout hämtar upp till tio matchresultat per spelare. Under [Spelarnas form](assets/store/1.2.0/03-form.png) kan du klicka på ett resultat för att öppna matchen på Esplay. Du behöver varken en demo eller ett Scout-konto för att jämföra lagen.
 
-Öppna **Demobibliotek → Välj demos** i Scout. Egna filer analyseras i webbläsaren. När en karta är vald i lobbyn kan du se rapporter för spelare som matchar dina demos. Välj **Rundstart**, CT eller T och 10, 20 eller 30 sekunder. Klicka på en spelare för att se rundorna bakom siffrorna.
+## Var spelar motståndarna efter 10 sekunder?
+
+Har du en demo på datorn? Öppna **Demobibliotek → Välj demos**. Scout analyserar filen i webbläsaren och sparar resultatet där. Filen laddas aldrig upp.
+
+Vill du hämta demos från Esplay? Välj **Hämta demos** när kartan är vald och [kolla vilka matcher som finns i listan](docs/images/downloads.png) innan du bekräftar. En nedladdning kan räknas av från din kvot även om du avbryter analysen.
+
+Öppna **Rundstart** när ni har valt karta. Där ser du vilka spelare i lobbyn som finns med i dina demos på kartan. Välj CT eller T och jämför var en spelare brukar vara efter **10, 20 eller 30 sekunder**. Klicka på namnet för att se vilka rundor det gäller.
+
+Tidsvalet gäller bara positionerna. Scout kan också visa vem som ofta tar första duellen och vem som brukar göra skada under rundans första 20 sekunder. [Se ett exempel på rapporten](assets/store/1.2.0/02-reads.png).
+
+Vill du komma ihåg något om en spelare? Klicka på Scout i webbläsaren, välj spelaren och skriv en anteckning. Den är kopplad till spelarens Esplay-ID och visas när du öppnar Scout nästa gång ni möts. Du hittar alla dina anteckningar under **Demobibliotek → Mina anteckningar**.
+
+[Overtime](https://github.com/HampusSE/esplay-faceit-overhaul) visar FACEIT Elo och spelarstatistik på resultattavlan. Scout fungerar även på egen hand.
 
 ## Installera från ZIP
 
-Packa upp filen. Öppna `chrome://extensions` eller `brave://extensions`, aktivera **Programmerarläge** och välj **Läs in opaketerat tillägg**. Välj mappen som innehåller `manifest.json`. Ha bara en kopia av Scout aktiverad och ladda om Esplay. Om knapparna saknas väljer du **Ladda om matchfliken** i Scout.
+Chrome Web Store uppdaterar tillägget automatiskt. Om butiken fortfarande visar en äldre version kan du [hämta 1.2.0 här](https://github.com/HampusSE/esplay-scout/releases/download/v1.2.0/esplay-scout-1.2.0.zip).
 
-## Scout for Esplay
+1. Packa upp ZIP-filen där du vill ha tillägget. Låt mappen ligga kvar efter installationen. Inaktivera andra versioner av Scout om du redan har tillägget.
+2. Öppna `chrome://extensions` eller `brave://extensions`. Aktivera **Programmerarläge** och välj **Läs in opaketerat tillägg**.
+3. Välj mappen med `manifest.json` och ladda om [Esplay](https://esplay.com/).
 
-Scout is a Swedish-language Chrome extension for CS2 map vetoes and demo analysis on Esplay. Compare both teams before the first ban, check recent form and review opening positions from saved demos.
+Saknas knapparna? Öppna Scout och välj **Ladda om matchfliken**. Versionsnumret står längst ned.
 
-**[Chrome Web Store](https://chromewebstore.google.com/detail/okngemnndlpkadnfofopdlakniilfoef)** · [Download Scout 1.2.0 (.zip)](https://github.com/HampusSE/esplay-scout/releases/download/v1.2.0/esplay-scout-1.2.0.zip)
+## Bygg lokalt
 
-The Chrome Web Store updates automatically and may show the previous version during review. For the ZIP, extract it, open `chrome://extensions` or `brave://extensions`, enable developer mode and select **Load unpacked**. Choose the folder containing `manifest.json`. Keep just one copy of Scout enabled and reload your Esplay tab.
+Använd Node.js 22 och kör följande i projektmappen.
 
-If the controls are missing after an update, open the Scout popup and choose **Ladda om matchfliken**. The version appears at the bottom of the popup.
+```sh
+npm ci
+npm run build
+```
 
-No Scout account, invitation or separate server is needed.
+Läs in `extension/dist` i webbläsaren. [Utvecklarguiden på engelska](docs/README.md) beskriver testerna och hur du kan analysera demos med Python.
 
-## Match day
+[Matchguide](docs/MATCHDAG.md) · [Så hanterar Scout dina uppgifter](docs/PRIVACY.md) · [Kartor och positionsnamn](docs/KARTOR.md)
 
-- **Kartval** compares up to ten recent results per player. A win counts once even if five teammates share it. During a veto, click the highlighted difference to jump to the results behind it. Choose **Kvar** for maps still in play, or **Jämförbara** to focus on maps with enough results on both sides. Expand a map for kills, deaths, assists and scoreboard links.
-- Open **Spelarnas form** to [compare recent results](assets/store/1.2.0/03-form.png). Select a result to open that match on Esplay. You can also pick a team and open the overview from the toolbar.
-- **Hämta demos** finds recent matches for the selected map. [Review the list](docs/images/downloads.png) before using your Esplay quota. Already have a recording? Choose **Demobibliotek → Välj demos**. Scout analyzes it in the browser and saves the results locally.
-- **Rundstart** shows [opening positions, duels and damage](assets/store/1.2.0/02-reads.png) from your saved matches. Switch between CT and T, then check 10, 20 or 30 seconds. Click a name for the rounds behind a number.
-- **Mina anteckningar** keeps notes tied to a player's Esplay ID. Look for them in the extension popup next time you meet.
-
-[Overtime for Esplay](https://github.com/HampusSE/esplay-faceit-overhaul) adds FACEIT Elo and player stats to the scoreboard. Scout works with or without Overtime.
-
-## Build
-
-Use Node.js 22, run `npm ci` and `npm run build`, then load `extension/dist`. The [development guide](docs/README.md) covers testing and the optional Python analyzer.
-
-[Match guide](docs/MATCHDAG.md) · [Privacy](docs/PRIVACY.md) · [Map credits](docs/KARTOR.md)
-
-Independent project, unaffiliated with Esplay or Valve. Scout uses the [MIT license](LICENSE). Third-party code and assets keep their licenses. The extension includes [cs2parser](https://github.com/osztenkurden/cs2parser/tree/f0b1934dbff28b5c972f714ce6064b3af595e143) under MPL 2.0. See `THIRD-PARTY.txt` in the ZIP for sources and notices.
+Scout är ett fristående projekt utan koppling till Esplay eller Valve. [MIT-licensen](LICENSE) gäller Scout. Kod och material från andra behåller sina licenser. [cs2parser](https://github.com/osztenkurden/cs2parser/tree/f0b1934dbff28b5c972f714ce6064b3af595e143) ingår under MPL 2.0. Källor och licenstexter finns i `THIRD-PARTY.txt` i ZIP-filen.
